@@ -1,6 +1,3 @@
-cd ~/fovi-github-repo
-mkdir -p .github/workflows
-cat << 'EOF' > .github/workflows/build.yml
 name: Build Fabric Mod
 
 on:
@@ -26,4 +23,3 @@ jobs:
           wrapper-validation: false
       - name: Build Fabric Mod
         run: gradle build --no-daemon
-EOF
