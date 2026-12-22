@@ -19,7 +19,7 @@ jobs:
         run: python3 -c "import glob, json; [json.load(open(p)) for p in glob.glob('src/main/resources/data/minigames/loot_table/hg/*.json')]"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.11.1
+          gradle-version: 9.3.1
           wrapper-validation: false
       - name: Build Fabric Mod
         run: gradle build --no-daemon
