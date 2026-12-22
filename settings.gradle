@@ -8,4 +8,5 @@ pluginManagement {
         mavenCentral()
     }
 }
+
 rootProject.name = 'fovi-minigames-fabric'

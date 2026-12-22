@@ -1,18 +1,23 @@
 {
   "schemaVersion": 1,
-  "id": "minigames",
+  "id": "fovi_minigames",
   "version": "${version}",
   "name": "FoviStudios Minigames",
-  "description": "Administrative event system for TNT Tag, Hunger Games, and Prop Hunt.",
-  "authors": ["FoviStudios"],
+  "description": "Sistema de minijuegos (TNT Tag, Escondite, HG Chests y Drops) para Fabric 26.1.2.",
+  "authors": [
+    "FoviStudios"
+  ],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.fovi.minigames.MinigamesMod"]
+    "main": [
+      "com.fovistudios.minigames.FoviMinigamesMod"
+    ]
   },
-  "mixins": ["minigames.mixins.json"],
   "depends": {
-    "fabricloader": ">=0.16.0",
+    "fabricloader": ">=0.16.10",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
     "fabric-api": "*"
   }
 }
