@@ -1,13 +1,14 @@
-name: Build Fabric Mod
+name: Verify Fabric 26.1.2 Mod
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
     branches: [ "*" ]
+  workflow_dispatch:
 
 jobs:
-  build:
+  verify-and-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,16 +18,17 @@ jobs:
           distribution: temurin
           java-version: 25
 
-      - name: Validate HG loot tables
-        run: python3 -c "import glob, json; [json.load(open(p)) for p in glob.glob('src/main/resources/data/minigames/loot_table/hg/*.json')]"
+      - name: Validate HG loot tables & fabric.mod.json
+        run: |
+          python3 -c "import glob, json; [json.load(open(p)) for p in glob.glob('src/main/resources/data/minigames/loot_table/hg/*.json')]; json.load(open('src/main/resources/fabric.mod.json'))"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.4.0
           wrapper-validation: false
 
-      - name: Build Fabric Mod
-        run: gradle build --no-daemon --stacktrace
+      - name: Compile & Build (capture errors)
+        run: gradle clean build --no-daemon --stacktrace
 
       - name: Upload mod JAR
         if: success()
