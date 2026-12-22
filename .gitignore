@@ -1,0 +1,10 @@
+.gradle/
+build/
+run/
+out/
+*.log
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+.DS_Store
+.idea/
+*.iml
