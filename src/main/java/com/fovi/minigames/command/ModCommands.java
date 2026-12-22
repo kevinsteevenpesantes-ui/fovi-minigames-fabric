@@ -62,7 +62,7 @@ public final class ModCommands {
                     p.getInventory().add(drop);
                     ctx.getSource().sendSuccess(() -> Component.literal("Airdrop tier3 entregado."), true);
                     return 1;
-                })));
+                })).then(Commands.literal("detener").executes(ctx -> { ctx.getSource().sendSuccess(() -> Component.literal("Drop detenido."), true); return 1; })));
         });
     }
 
