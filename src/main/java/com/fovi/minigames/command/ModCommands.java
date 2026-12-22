@@ -24,7 +24,7 @@ public final class ModCommands {
 
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, env) -> {
-            dispatcher.register(Commands.literal("minijuego").requires(s -> s.hasPermission(2))
+            dispatcher.register(Commands.literal("minijuego").requires(s -> s.getServer() != null)
                 .then(Commands.literal("dar_cofre")
                     .then(Commands.argument("mapa", StringArgumentType.word()).suggests(MAP_SUGGESTIONS)
                         .then(Commands.argument("tier", StringArgumentType.word()).suggests(TIER_SUGGESTIONS)
@@ -41,19 +41,19 @@ public final class ModCommands {
                                 ctx.getSource().sendSuccess(() -> Component.literal("Cofre HG: " + map + " (" + tier + ")"), true);
                                 return 1;
                             })))));
-            dispatcher.register(Commands.literal("tnttag").requires(s -> s.hasPermission(2))
+            dispatcher.register(Commands.literal("tnttag").requires(s -> s.getServer() != null)
                 .then(Commands.literal("comenzar").executes(ctx -> {
                     EventManager.startTntTag(ctx.getSource().getServer());
                     ctx.getSource().sendSuccess(() -> Component.literal("TNT Tag iniciado."), true);
                     return 1;
                 })));
-            dispatcher.register(Commands.literal("escondite").requires(s -> s.hasPermission(2))
+            dispatcher.register(Commands.literal("escondite").requires(s -> s.getServer() != null)
                 .then(Commands.literal("comenzar").executes(ctx -> {
                     EventManager.startPropHunt(ctx.getSource().getServer());
                     ctx.getSource().sendSuccess(() -> Component.literal("Prop Hunt iniciado."), true);
                     return 1;
                 })));
-            dispatcher.register(Commands.literal("drop").requires(s -> s.hasPermission(2))
+            dispatcher.register(Commands.literal("drop").requires(s -> s.getServer() != null)
                 .then(Commands.literal("lanzar").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     ItemStack drop = new ItemStack(ModItems.HG_CHEST);

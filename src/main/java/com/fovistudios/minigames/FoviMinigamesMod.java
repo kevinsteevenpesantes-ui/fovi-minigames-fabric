@@ -91,7 +91,7 @@ public class FoviMinigamesMod implements ModInitializer {
                     }
                     state = GameModeState.TNT_TAG;
                     tntTagTicksRemaining = 20 * 30;
-                    ServerPlayer holder = players.get(level.random.nextInt(players.size()));
+                    ServerPlayer holder = players.get(level.getRandom().nextInt(players.size()));
                     tntHolderUuid = holder.getUUID();
                     holder.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 30, 1, false, false));
                     broadcast(level, "TNT Tag iniciado. Tiene la TNT: " + holder.getName().getString());
@@ -108,7 +108,7 @@ public class FoviMinigamesMod implements ModInitializer {
                     }
                     state = GameModeState.HIDE_AND_SEEK;
                     hunters.clear();
-                    ServerPlayer hunter = players.get(level.random.nextInt(players.size()));
+                    ServerPlayer hunter = players.get(level.getRandom().nextInt(players.size()));
                     hunters.add(hunter.getUUID());
                     broadcast(level, "Escondite iniciado. Cazador: " + hunter.getName().getString());
                     return 1;
