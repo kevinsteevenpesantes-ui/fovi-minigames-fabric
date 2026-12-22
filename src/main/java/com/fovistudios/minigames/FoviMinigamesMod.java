@@ -1,5 +1,11 @@
 package com.fovistudios.minigames;
 
+
+
+
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Display;
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -129,10 +135,14 @@ public class FoviMinigamesMod implements ModInitializer {
     }
 
     private void resolveTntExplosion(ServerLevel level) {
+        try {
         if (tntHolderUuid != null) {
             ServerPlayer holder = level.getServer().getPlayerList().getPlayer(tntHolderUuid);
             if (holder != null) {
                 level.explode(holder, holder.getX(), holder.getY(), holder.getZ(), 2.0f, ServerLevel.ExplosionInteraction.NONE);
+        } catch (Throwable t) {
+            System.err.println(\"[FoviMinigames] Fallback explosion por conflicto externo: \" + t.getMessage());
+        }
                 broadcast(level, holder.getName().getString() + " ha explotado en TNT Tag.");
             }
         }
@@ -147,4 +157,41 @@ public class FoviMinigamesMod implements ModInitializer {
         }
         LOGGER.info(message);
     }
+
+    private static UUID activeTntEntityUuid = null;
+
+    private static void syncTntHeadEntity(net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer holder) {
+        removeTntHeadEntity(level);
+        if (level == null || holder == null) return;
+        Display.BlockDisplay display = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
+        display.setBlockState(Blocks.TNT.defaultBlockState());
+        display.setPos(holder.getX(), holder.getY() + holder.getBbHeight() + 0.35, holder.getZ());
+        level.addFreshEntity(display);
+        activeTntEntityUuid = display.getUUID();
+        System.out.println("[FoviMinigames] TNT cabeza spawn uuid=" + activeTntEntityUuid);
+    }
+
+    private static void updateTntHeadPosition(net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer holder) {
+        if (level == null || holder == null) return;
+        if (activeTntEntityUuid == null) {
+            syncTntHeadEntity(level, holder);
+            return;
+        }
+        Entity entity = level.getEntity(activeTntEntityUuid);
+        if (entity == null) {
+            syncTntHeadEntity(level, holder);
+            return;
+        }
+        entity.setPos(holder.getX(), holder.getY() + holder.getBbHeight() + 0.35, holder.getZ());
+    }
+
+    private static void removeTntHeadEntity(net.minecraft.server.level.ServerLevel level) {
+        if (level == null || activeTntEntityUuid == null) return;
+        Entity entity = level.getEntity(activeTntEntityUuid);
+        if (entity != null) {
+            entity.discard();
+        }
+        activeTntEntityUuid = null;
+    }
+
 }
