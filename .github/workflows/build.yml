@@ -25,8 +25,8 @@ jobs:
           gradle-version: 9.4.0
           wrapper-validation: false
 
-      - name: Build Fabric Mod
-        run: gradle build --no-daemon
+      - name: Build Fabric Mod (26.1.2 diagnostics)
+        run: gradle build --no-daemon --refresh-dependencies --stacktrace --info
 
       - name: Upload mod JAR
         if: success()
