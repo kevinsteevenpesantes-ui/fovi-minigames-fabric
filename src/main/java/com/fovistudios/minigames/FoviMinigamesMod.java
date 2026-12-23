@@ -3,6 +3,8 @@ package com.fovistudios.minigames;
 
 
 
+
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Display;
@@ -135,6 +137,9 @@ public class FoviMinigamesMod implements ModInitializer {
     }
 
     private void resolveTntExplosion(ServerLevel level) {
+        ServerPlayer holder = (tntHolderUuid != null && level.getServer() != null)
+            ? level.getServer().getPlayerList().getPlayer(tntHolderUuid)
+            : null;
         try {
             if (holder != null) {
                 level.explode(holder, holder.getX(), holder.getY(), holder.getZ(), 2.0f, Level.ExplosionInteraction.NONE);
