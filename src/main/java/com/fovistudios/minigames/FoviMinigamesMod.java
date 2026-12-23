@@ -141,7 +141,7 @@ public class FoviMinigamesMod implements ModInitializer {
             if (holder != null) {
                 level.explode(holder, holder.getX(), holder.getY(), holder.getZ(), 2.0f, ServerLevel.ExplosionInteraction.NONE);
         } catch (Throwable t) {
-            System.err.println(\"[FoviMinigames] Fallback explosion por conflicto externo: \" + t.getMessage());
+            System.err.println("[FoviMinigames] Fallback explosion por conflicto externo: " + t.getMessage());
         }
                 broadcast(level, holder.getName().getString() + " ha explotado en TNT Tag.");
             }
