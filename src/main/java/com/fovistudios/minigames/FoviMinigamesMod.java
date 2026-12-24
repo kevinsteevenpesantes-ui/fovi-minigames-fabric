@@ -182,7 +182,7 @@ public class FoviMinigamesMod implements ModInitializer {
             } else {
                 hiders.add(p.getUUID());
                 p.removeEffect(MobEffects.GLOWING);
-                p.removeEffect(MobEffects.MOVEMENT_SPEED);
+                p.removeEffect(MobEffects.SPEED);
                 p.setInvisible(false);
             }
         }
@@ -238,7 +238,7 @@ public class FoviMinigamesMod implements ModInitializer {
 
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
             p.removeEffect(MobEffects.GLOWING);
-            p.removeEffect(MobEffects.MOVEMENT_SPEED);
+            p.removeEffect(MobEffects.SPEED);
             p.setInvisible(false);
         }
         if (notify) {
@@ -249,11 +249,11 @@ public class FoviMinigamesMod implements ModInitializer {
     private static void setTntHolder(ServerLevel level, ServerPlayer holder) {
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
             p.removeEffect(MobEffects.GLOWING);
-            p.removeEffect(MobEffects.MOVEMENT_SPEED);
+            p.removeEffect(MobEffects.SPEED);
         }
         tntHolderUuid = holder.getUUID();
         holder.addEffect(new MobEffectInstance(MobEffects.GLOWING, 20 * 600, 0, false, false));
-        holder.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 600, 0, false, false));
+        holder.addEffect(new MobEffectInstance(MobEffects.SPEED, 20 * 600, 0, false, false));
         syncTntHeadDisplay(level, holder);
     }
 
@@ -269,7 +269,7 @@ public class FoviMinigamesMod implements ModInitializer {
         }
 
         holder.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, false, false));
-        holder.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 40, 0, false, false));
+        holder.addEffect(new MobEffectInstance(MobEffects.SPEED, 40, 0, false, false));
         syncTntHeadDisplay(level, holder);
 
         gameTicksRemaining--;
@@ -301,7 +301,7 @@ public class FoviMinigamesMod implements ModInitializer {
         hiders.remove(player.getUUID());
         player.setInvisible(false);
         player.addEffect(new MobEffectInstance(MobEffects.GLOWING, HIDE_AND_SEEK_TICKS + 100, 0, false, false));
-        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, HIDE_AND_SEEK_TICKS + 100, 0, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.SPEED, HIDE_AND_SEEK_TICKS + 100, 0, false, false));
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         if (!player.getInventory().contains(sword)) {
             player.getInventory().add(sword);
@@ -365,7 +365,10 @@ public class FoviMinigamesMod implements ModInitializer {
 
     private static void syncTntHeadDisplay(ServerLevel level, ServerPlayer holder) {
         Entity existing = tntHeadDisplayUuid != null ? level.getEntity(tntHeadDisplayUuid) : null;
-        if (!(existing instanceof Display.BlockDisplay display)) {
+        Display.BlockDisplay display;
+        if (existing instanceof Display.BlockDisplay bd) {
+            display = bd;
+        } else {
             removeTntHeadDisplay(level);
             display = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
             display.setBlockState(Blocks.TNT.defaultBlockState());
