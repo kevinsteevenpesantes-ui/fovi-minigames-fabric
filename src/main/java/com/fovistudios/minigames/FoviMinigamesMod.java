@@ -1,4 +1,11 @@
 package com.fovistudios.minigames;
+import java.util.Collections;
+import java.util.Random;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.component.CustomData;
 
 import com.fovistudios.minigames.command.ModCommands;
 import com.fovistudios.minigames.game.GameModeType;
@@ -416,4 +423,163 @@ public class FoviMinigamesMod implements ModInitializer {
         }
         LOGGER.info(message);
     }
+
+    // === FOVI UPGRADE: HG CHEST LOOT & TNT TAG ROUNDS ===
+    private static final Random FOVI_RNG = new Random();
+    private static int foviTntRound = 0;
+    private static int foviTntTicksLeft = 0;
+    private static final Map<UUID, Integer> foviTntHoldTicks = new HashMap<>();
+    private static final Set<UUID> foviTntAlive = new HashSet<>();
+
+    private static int foviTntMaxCarriersForRound(int round) {
+        if (round <= 1) return 1;
+        return Math.min(8, 1 + (round / 2));
+    }
+
+    private static void foviBroadcast(ServerLevel level, String msg) {
+        Component text = Component.literal("§6[FoviStudios] §f" + msg);
+        for (ServerPlayer sp : level.players()) {
+            sp.sendSystemMessage(text);
+        }
+    }
+
+    private static List<ItemStack> foviRollHgLoot() {
+        List<ItemStack> pool = new ArrayList<>();
+        pool.add(new ItemStack(Items.STONE_SWORD, 1));
+        pool.add(new ItemStack(Items.IRON_SWORD, 1));
+        pool.add(new ItemStack(Items.BOW, 1));
+        pool.add(new ItemStack(Items.ARROW, 12));
+        pool.add(new ItemStack(Items.SHIELD, 1));
+        pool.add(new ItemStack(Items.COOKED_BEEF, 6));
+        pool.add(new ItemStack(Items.GOLDEN_APPLE, 1));
+        pool.add(new ItemStack(Items.IRON_HELMET, 1));
+        pool.add(new ItemStack(Items.IRON_CHESTPLATE, 1));
+        pool.add(new ItemStack(Items.IRON_LEGGINGS, 1));
+        pool.add(new ItemStack(Items.IRON_BOOTS, 1));
+        pool.add(new ItemStack(Items.OAK_PLANKS, 16));
+        pool.add(new ItemStack(Items.FISHING_ROD, 1));
+        pool.add(new ItemStack(Items.ENDER_PEARL, 2));
+        Collections.shuffle(pool, FOVI_RNG);
+        int count = 4 + FOVI_RNG.nextInt(5); // 4 a 8 items
+        return pool.subList(0, Math.min(count, pool.size()));
+    }
+
+    private static void foviPopulateHgContainer(Container container) {
+        if (container == null) return;
+        boolean hasAny = false;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            if (!container.getItem(i).isEmpty()) {
+                hasAny = true;
+                break;
+            }
+        }
+        if (hasAny) return;
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < container.getContainerSize(); i++) slots.add(i);
+        Collections.shuffle(slots, FOVI_RNG);
+        List<ItemStack> loot = foviRollHgLoot();
+        for (int i = 0; i < loot.size(); i++) {
+            container.setItem(slots.get(i), loot.get(i).copy());
+        }
+        container.setChanged();
+    }
+
+    public static void foviFillHgChestAt(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null) return;
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof ChestBlockEntity chest) {
+            foviPopulateHgContainer(chest);
+        }
+    }
+
+    public static ItemStack foviCreateHgChestItem() {
+        ItemStack stack = new ItemStack(Items.CHEST, 1);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("§cCofre HG FoviStudios"));
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putBoolean("FoviHgChest", true);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return stack;
+    }
+
+    public static void foviStartTntRound(ServerLevel level, List<ServerPlayer> players, int round) {
+        foviTntRound = round;
+        foviTntTicksLeft = 30 * 20; // 30 segundos
+        foviTntHoldTicks.clear();
+        foviTntAlive.clear();
+        for (ServerPlayer p : players) foviTntAlive.add(p.getUUID());
+        int carriers = Math.min(foviTntMaxCarriersForRound(round), players.size());
+        List<ServerPlayer> shuffled = new ArrayList<>(players);
+        Collections.shuffle(shuffled, FOVI_RNG);
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < carriers; i++) {
+            ServerPlayer holder = shuffled.get(i);
+            foviTntHoldTicks.put(holder.getUUID(), 15 * 20); // 15s para pasarla
+            names.add(holder.getName().getString());
+        }
+        foviBroadcast(level, "Ronda " + round + ": " + String.join(", ", names) + " tiene la TNT! (30s)");
+    }
+
+    public static void foviOnTntPass(ServerLevel level, ServerPlayer from, ServerPlayer to) {
+        if (from == null || to == null) return;
+        if (foviTntHoldTicks.remove(from.getUUID()) != null) {
+            foviTntHoldTicks.put(to.getUUID(), 15 * 20);
+            foviBroadcast(level, to.getName().getString() + " ahora tiene la TNT!");
+        }
+    }
+
+    public static void foviTickTntTag(ServerLevel level) {
+        if (foviTntRound <= 0 || foviTntAlive.isEmpty()) return;
+        if (foviTntTicksLeft > 0) {
+            foviTntTicksLeft--;
+            if (foviTntTicksLeft % 20 == 0) {
+                int sec = foviTntTicksLeft / 20;
+                if (sec == 30 || sec == 15 || (sec >= 1 && sec <= 10)) {
+                    foviBroadcast(level, "Ronda " + foviTntRound + ": quedan " + sec + "s");
+                }
+            }
+        }
+        List<UUID> toEliminate = new ArrayList<>();
+        for (Map.Entry<UUID, Integer> entry : new ArrayList<>(foviTntHoldTicks.entrySet())) {
+            int left = entry.getValue() - 1;
+            if (left <= 0 || foviTntTicksLeft <= 0) {
+                toEliminate.add(entry.getKey());
+            } else {
+                entry.setValue(left);
+            }
+        }
+        for (UUID uuid : toEliminate) {
+            foviTntHoldTicks.remove(uuid);
+            foviTntAlive.remove(uuid);
+            ServerPlayer victim = level.getServer() != null ? level.getServer().getPlayerList().getPlayer(uuid) : null;
+            String name = victim != null ? victim.getName().getString() : uuid.toString().substring(0, 8);
+            if (victim != null) {
+                // Explosión solo visual/sonora y muerte directa del portador (sin daño a bloques ni a terceros)
+                level.playSound(null, victim.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.5f, 1.0f);
+                victim.kill(level);
+            }
+            foviBroadcast(level, "La ronda " + foviTntRound + " ha terminado y ha muerto " + name + " por la TNT.");
+        }
+        if (foviTntAlive.size() <= 1) {
+            ServerPlayer winner = null;
+            for (UUID u : foviTntAlive) {
+                winner = level.getServer() != null ? level.getServer().getPlayerList().getPlayer(u) : null;
+            }
+            foviBroadcast(level, winner != null
+                ? "¡TNT Tag terminado! Ganador: " + winner.getName().getString()
+                : "¡TNT Tag terminado!");
+            foviTntRound = 0;
+            foviTntHoldTicks.clear();
+            foviTntAlive.clear();
+        } else if (foviTntHoldTicks.isEmpty()) {
+            List<ServerPlayer> alivePlayers = new ArrayList<>();
+            for (UUID u : foviTntAlive) {
+                ServerPlayer sp = level.getServer() != null ? level.getServer().getPlayerList().getPlayer(u) : null;
+                if (sp != null) alivePlayers.add(sp);
+            }
+            if (!alivePlayers.isEmpty()) {
+                foviStartTntRound(level, alivePlayers, foviTntRound + 1);
+            }
+        }
+    }
+
 }
