@@ -130,9 +130,9 @@ public class FoviMinigamesMod implements ModInitializer {
                     return 1;
                 })))
             .then(Commands.literal("set")
-                .requires(src -> {
-                    ServerPlayer sp = src.getPlayer();
-                    return sp == null || FoviRankService.hasPermission(sp, FoviRankService.Rank.ADMIN);
+                .requires(source -> {
+                    ServerPlayer sp = source.getPlayer();
+                    return sp == null || source.hasPermission(2) || FoviRankService.hasPermission(sp, FoviRankService.Rank.ADMIN);
                 })
                 .then(Commands.argument("jugador", EntityArgument.player())
                     .then(Commands.argument("rol", StringArgumentType.word()).executes(ctx -> {
