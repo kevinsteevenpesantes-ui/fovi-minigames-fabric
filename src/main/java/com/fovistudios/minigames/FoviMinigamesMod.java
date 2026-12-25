@@ -1,4 +1,7 @@
 package com.fovistudios.minigames;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.minecraft.util.Brightness;
 import com.fovistudios.minigames.pro.FoviStudioServices;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -61,6 +64,8 @@ public class FoviMinigamesMod implements ModInitializer {
 
     private static final Map<UUID, Long> FOVI_TNT_PASS_COOLDOWN_MS = new HashMap<>();
     private static int FOVI_HIDE_TICKS = 0;
+    private static int FOVI_HIDE_MAX_TICKS = 7 * 60 * 20;
+    private static int FOVI_TNT_ROUND_MAX_SEC = 30;
     private static int FOVI_QOL_TICK = 0;
 
     public static final String MOD_ID = "fovi_minigames";
@@ -104,12 +109,23 @@ public class FoviMinigamesMod implements ModInitializer {
 
             dispatcher.register(Commands.literal("tnttag")
                 .then(Commands.literal("comenzar").executes(ctx -> {
+                    FOVI_TNT_ROUND_MAX_SEC = 30;
+
                     ServerLevel level = ctx.getSource().getLevel();
                     List<ServerPlayer> players = new ArrayList<>(level.players());
-                    FoviStudioServices.updateTntBossBar(level.getServer(), tntActive, tntRound, tntAlive.size(), (tntRoundTicks + 19) / 20, 30);
+                    FoviStudioServices.updateTntBossBar(level.getServer(), tntActive, tntRound, tntAlive.size(), (tntRoundTicks + 19) / 20, FOVI_TNT_ROUND_MAX_SEC);
         if (tntActive) { broadcast(level.getServer(), "§eYa hay una partida de TNT Tag en curso."); } else { startTntRound(level, players, 1); }
                     return 1;
-                }))
+                })
+                .then(Commands.argument("duracion", StringArgumentType.word()).executes(ctx -> {
+                    FOVI_TNT_ROUND_MAX_SEC = foviParseDurationSeconds(StringArgumentType.getString(ctx, "duracion"), 30);
+
+                    ServerLevel level = ctx.getSource().getLevel();
+                    List<ServerPlayer> players = new ArrayList<>(level.players());
+                    FoviStudioServices.updateTntBossBar(level.getServer(), tntActive, tntRound, tntAlive.size(), (tntRoundTicks + 19) / 20, FOVI_TNT_ROUND_MAX_SEC);
+        if (tntActive) { broadcast(level.getServer(), "§eYa hay una partida de TNT Tag en curso."); } else { startTntRound(level, players, 1); }
+                    return 1;
+                })))
                 .then(Commands.literal("detener").executes(ctx -> {
                     tntActive = false;
                     tntRound = 0;
@@ -123,14 +139,30 @@ public class FoviMinigamesMod implements ModInitializer {
 
             dispatcher.register(Commands.literal("escondite")
                 .then(Commands.literal("comenzar").executes(ctx -> {
+                    FOVI_HIDE_MAX_TICKS = 7 * 60 * 20;
+                    FOVI_HIDE_TICKS = 0;
+
                     ServerPlayer p = ctx.getSource().getPlayer();
                     if (p != null) {
                         applyDisguise(p.level(), p, Blocks.OAK_LOG.defaultBlockState());
-                        showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (7m)");
-                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(7m). Clic derecho en un bloque para cambiar disfraz."));
+                        showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (" + foviFormatDuration(FOVI_HIDE_MAX_TICKS / 20) + ")");
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(" + foviFormatDuration(FOVI_HIDE_MAX_TICKS / 20) + "). Clic derecho en un bloque para cambiar disfraz."));
                     }
                     return 1;
-                }))
+                })
+                .then(Commands.argument("duracion", StringArgumentType.word()).executes(ctx -> {
+                    int _durSec = foviParseDurationSeconds(StringArgumentType.getString(ctx, "duracion"), 7 * 60);
+                    FOVI_HIDE_MAX_TICKS = _durSec * 20;
+                    FOVI_HIDE_TICKS = 0;
+
+                    ServerPlayer p = ctx.getSource().getPlayer();
+                    if (p != null) {
+                        applyDisguise(p.level(), p, Blocks.OAK_LOG.defaultBlockState());
+                        showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (" + foviFormatDuration(FOVI_HIDE_MAX_TICKS / 20) + ")");
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(" + foviFormatDuration(FOVI_HIDE_MAX_TICKS / 20) + "). Clic derecho en un bloque para cambiar disfraz."));
+                    }
+                    return 1;
+                })))
                 .then(Commands.literal("detener").executes(ctx -> {
                     ServerLevel level = ctx.getSource().getLevel();
                     for (UUID id : new ArrayList<>(disguiseDisplays.keySet())) {
@@ -379,7 +411,7 @@ public class FoviMinigamesMod implements ModInitializer {
         }
         tntActive = true;
         tntRound = round;
-        tntRoundTicks = 30 * 20;
+        tntRoundTicks = FOVI_TNT_ROUND_MAX_SEC * 20;
         lastAnnouncedSec = -1;
         tntCarrierTicks.clear();
         tntAlive.clear();
@@ -555,8 +587,8 @@ public class FoviMinigamesMod implements ModInitializer {
         ServerPlayer p = source.getPlayer();
         if (p != null) {
             applyDisguise(p.level(), p, Blocks.OAK_LOG.defaultBlockState());
-            showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (7m)");
-                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(7m). Clic derecho en un bloque para cambiar disfraz."));
+            showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (" + foviFormatDuration(FOVI_HIDE_MAX_TICKS / 20) + ")");
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(" + foviFormatDuration(FOVI_HIDE_MAX_TICKS / 20) + "). Clic derecho en un bloque para cambiar disfraz."));
         }
         return 1;
     }
@@ -702,8 +734,8 @@ public class FoviMinigamesMod implements ModInitializer {
         // Escondite: temporizador de 7 minutos y pulso de Glowing en los últimos 90s
         if (!hiderDisguises.isEmpty()) {
             FOVI_HIDE_TICKS++;
-            int remainingSec = Math.max(0, (7 * 60 * 20 - FOVI_HIDE_TICKS) / 20);
-            FoviStudioServices.updateHideBossBar(server, true, hiderDisguises.size(), remainingSec, 7 * 60);
+            int remainingSec = Math.max(0, (FOVI_HIDE_MAX_TICKS - FOVI_HIDE_TICKS) / 20);
+            FoviStudioServices.updateHideBossBar(server, true, hiderDisguises.size(), remainingSec, Math.max(1, FOVI_HIDE_MAX_TICKS / 20));
             if (remainingSec <= 90 && FOVI_QOL_TICK % (45 * 20) == 0) {
                 for (UUID hiderId : new ArrayList<>(hiderDisguises.keySet())) {
                     ServerPlayer sp = server.getPlayerList().getPlayer(hiderId);
@@ -741,6 +773,38 @@ public class FoviMinigamesMod implements ModInitializer {
 int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
         int skyLight = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos);
         display.setBrightnessOverride(new Brightness(blockLight, skyLight));
+    }
+
+
+    private static int foviParseDurationSeconds(String raw, int defaultSeconds) {
+        if (raw == null || raw.isBlank()) return defaultSeconds;
+        String clean = raw.trim().toLowerCase();
+        if (clean.matches("^\d+$")) {
+            int val = Integer.parseInt(clean);
+            return Math.max(5, Math.min(3600, val));
+        }
+        Matcher m = Pattern.compile("(\d+)([ms])").matcher(clean);
+        int total = 0;
+        boolean matched = false;
+        while (m.find()) {
+            matched = true;
+            int value = Integer.parseInt(m.group(1));
+            if ("m".equals(m.group(2))) {
+                total += value * 60;
+            } else {
+                total += value;
+            }
+        }
+        if (!matched || total <= 0) return defaultSeconds;
+        return Math.max(5, Math.min(3600, total));
+    }
+
+    private static String foviFormatDuration(int totalSeconds) {
+        int m = totalSeconds / 60;
+        int s = totalSeconds % 60;
+        if (m > 0 && s > 0) return m + "m " + s + "s";
+        if (m > 0) return m + "m";
+        return s + "s";
     }
 
 }
