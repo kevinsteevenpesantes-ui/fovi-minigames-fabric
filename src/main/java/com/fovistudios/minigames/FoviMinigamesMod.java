@@ -271,8 +271,7 @@ public class FoviMinigamesMod implements ModInitializer {
         pool.add(new ItemStack(Items.BOW, 1));
         pool.add(new ItemStack(Items.CROSSBOW, 1));
         pool.add(new ItemStack(Items.ARROW, 24));
-        pool.add(new ItemStack(Items.GOLDEN_APPLE, 2));
-        pool.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+        pool.add(new ItemStack(Items.GOLDEN_APPLE, 4));
         pool.add(new ItemStack(Items.IRON_CHESTPLATE, 1));
         pool.add(new ItemStack(Items.DIAMOND_HELMET, 1));
         pool.add(new ItemStack(Items.DIAMOND_LEGGINGS, 1));
