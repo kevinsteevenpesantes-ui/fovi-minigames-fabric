@@ -280,7 +280,6 @@ public class FoviMinigamesMod implements ModInitializer {
                 ctx.getSource().sendSuccess(() -> Component.literal("§aMute retirado a §f" + target.getScoreboardName()), true);
                 target.sendSystemMessage(Component.literal("§aYa puedes volver a hablar en el chat."));
                 return 1;
-            }));
 
         dispatcher.register(Commands.literal("tnttag")
                 .then(Commands.literal("comenzar").executes(ctx -> {
