@@ -1,4 +1,5 @@
 package com.fovistudios.minigames;
+import net.minecraft.world.level.GameType;
 import java.util.Collections;
 import java.util.Random;
 import net.minecraft.core.component.DataComponents;
@@ -464,25 +465,7 @@ public class FoviMinigamesMod implements ModInitializer {
         return pool.subList(0, Math.min(count, pool.size()));
     }
 
-    private static void foviPopulateHgContainer(Container container) {
-        if (container == null) return;
-        boolean hasAny = false;
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            if (!container.getItem(i).isEmpty()) {
-                hasAny = true;
-                break;
-            }
-        }
-        if (hasAny) return;
-        List<Integer> slots = new ArrayList<>();
-        for (int i = 0; i < container.getContainerSize(); i++) slots.add(i);
-        Collections.shuffle(slots, FOVI_RNG);
-        List<ItemStack> loot = foviRollHgLoot();
-        for (int i = 0; i < loot.size(); i++) {
-            container.setItem(slots.get(i), loot.get(i).copy());
-        }
-        container.setChanged();
-    }
+    private static void foviPopulateHgContainer(Container container) { foviFillContainerWithLoot(container, false); }
 
     public static void foviFillHgChestAt(ServerLevel level, BlockPos pos) {
         if (level == null || pos == null) return;
@@ -533,7 +516,7 @@ public class FoviMinigamesMod implements ModInitializer {
             foviTntTicksLeft--;
             if (foviTntTicksLeft % 20 == 0) {
                 int sec = foviTntTicksLeft / 20;
-                if (sec == 30 || sec == 15 || (sec >= 1 && sec <= 10)) {
+                if (sec == 30 || sec == 20 || (sec >= 1 && sec <= 10)) {
                     foviBroadcast(level, "Ronda " + foviTntRound + ": quedan " + sec + "s");
                 }
             }
@@ -555,7 +538,9 @@ public class FoviMinigamesMod implements ModInitializer {
             if (victim != null) {
                 // Explosión solo visual/sonora y muerte directa del portador (sin daño a bloques ni a terceros)
                 level.playSound(null, victim.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.5f, 1.0f);
-                victim.kill(level);
+                victim.hurtServer(level, level.damageSources().magic(), Float.MAX_VALUE);
+                if (victim.isAlive()) { victim.kill(level); }
+                victim.setGameMode(GameType.SPECTATOR);
             }
             foviBroadcast(level, "La ronda " + foviTntRound + " ha terminado y ha muerto " + name + " por la TNT.");
         }
@@ -579,6 +564,81 @@ public class FoviMinigamesMod implements ModInitializer {
             if (!alivePlayers.isEmpty()) {
                 foviStartTntRound(level, alivePlayers, foviTntRound + 1);
             }
+        }
+    }
+
+
+    // === FOVI HG & SUPPLY DROP LOOT ===
+    public static List<ItemStack> foviRollClassicHgLoot() {
+        List<ItemStack> pool = new ArrayList<>();
+        pool.add(new ItemStack(Items.WOODEN_SWORD, 1));
+        pool.add(new ItemStack(Items.STONE_SWORD, 1));
+        pool.add(new ItemStack(Items.STONE_AXE, 1));
+        pool.add(new ItemStack(Items.BOW, 1));
+        pool.add(new ItemStack(Items.ARROW, 12));
+        pool.add(new ItemStack(Items.FISHING_ROD, 1));
+        pool.add(new ItemStack(Items.SHIELD, 1));
+        pool.add(new ItemStack(Items.LEATHER_HELMET, 1));
+        pool.add(new ItemStack(Items.LEATHER_CHESTPLATE, 1));
+        pool.add(new ItemStack(Items.LEATHER_LEGGINGS, 1));
+        pool.add(new ItemStack(Items.LEATHER_BOOTS, 1));
+        pool.add(new ItemStack(Items.CHAINMAIL_HELMET, 1));
+        pool.add(new ItemStack(Items.CHAINMAIL_BOOTS, 1));
+        pool.add(new ItemStack(Items.COOKED_BEEF, 5));
+        pool.add(new ItemStack(Items.BREAD, 8));
+        pool.add(new ItemStack(Items.APPLE, 4));
+        pool.add(new ItemStack(Items.OAK_PLANKS, 16));
+        pool.add(new ItemStack(Items.FLINT_AND_STEEL, 1));
+        pool.add(new ItemStack(Items.SNOWBALL, 8));
+        Collections.shuffle(pool, FOVI_RNG);
+        int count = 5 + FOVI_RNG.nextInt(4); // 5 a 8 items
+        return new ArrayList<>(pool.subList(0, Math.min(count, pool.size())));
+    }
+
+    public static List<ItemStack> foviRollUpgradedDropLoot() {
+        List<ItemStack> pool = new ArrayList<>();
+        pool.add(new ItemStack(Items.IRON_SWORD, 1));
+        pool.add(new ItemStack(Items.DIAMOND_SWORD, 1));
+        pool.add(new ItemStack(Items.DIAMOND_AXE, 1));
+        pool.add(new ItemStack(Items.BOW, 1));
+        pool.add(new ItemStack(Items.CROSSBOW, 1));
+        pool.add(new ItemStack(Items.ARROW, 24));
+        pool.add(new ItemStack(Items.GOLDEN_APPLE, 2));
+        pool.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+        pool.add(new ItemStack(Items.IRON_CHESTPLATE, 1));
+        pool.add(new ItemStack(Items.DIAMOND_HELMET, 1));
+        pool.add(new ItemStack(Items.DIAMOND_LEGGINGS, 1));
+        pool.add(new ItemStack(Items.DIAMOND_BOOTS, 1));
+        pool.add(new ItemStack(Items.ENDER_PEARL, 3));
+        pool.add(new ItemStack(Items.COOKED_BEEF, 12));
+        pool.add(new ItemStack(Items.SHIELD, 1));
+        pool.add(new ItemStack(Items.WATER_BUCKET, 1));
+        pool.add(new ItemStack(Items.TNT, 3));
+        Collections.shuffle(pool, FOVI_RNG);
+        int count = 6 + FOVI_RNG.nextInt(4); // 6 a 9 items mejorados
+        return new ArrayList<>(pool.subList(0, Math.min(count, pool.size())));
+    }
+
+    public static void foviFillContainerWithLoot(Container container, boolean upgradedDrop) {
+        if (container == null) return;
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            container.setItem(i, ItemStack.EMPTY);
+        }
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < container.getContainerSize(); i++) slots.add(i);
+        Collections.shuffle(slots, FOVI_RNG);
+        List<ItemStack> loot = upgradedDrop ? foviRollUpgradedDropLoot() : foviRollClassicHgLoot();
+        for (int i = 0; i < loot.size(); i++) {
+            container.setItem(slots.get(i), loot.get(i).copy());
+        }
+        container.setChanged();
+    }
+
+    public static void foviFillDropChestAt(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null) return;
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof ChestBlockEntity chest) {
+            foviFillContainerWithLoot(chest, true);
         }
     }
 
