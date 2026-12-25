@@ -1,4 +1,8 @@
 package com.fovistudios.minigames;
+import java.util.Collection;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.commands.CommandSourceStack;
 
 import java.util.ArrayList;
@@ -88,7 +92,8 @@ public class FoviMinigamesMod implements ModInitializer {
                     tntRound = 0;
                     tntCarrierTicks.clear();
                     tntAlive.clear();
-                    broadcast(ctx.getSource().getServer(), "TNT Tag detenido.");
+                    showScreenBanner(ctx.getSource().getServer(), "§c§lTNT TAG", "§fHa terminado");
+                    broadcast(ctx.getSource().getServer(), "§c§lTNT Tag detenido.");
                     return 1;
                 }))
             );
@@ -98,7 +103,8 @@ public class FoviMinigamesMod implements ModInitializer {
                     ServerPlayer p = ctx.getSource().getPlayer();
                     if (p != null) {
                         applyDisguise(p.level(), p, Blocks.OAK_LOG.defaultBlockState());
-                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §fEscondite iniciado (7m). Clic derecho en un bloque para cambiar disfraz."));
+                        showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (7m)");
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(7m). Clic derecho en un bloque para cambiar disfraz."));
                     }
                     return 1;
                 }))
@@ -107,7 +113,9 @@ public class FoviMinigamesMod implements ModInitializer {
                     for (UUID id : new ArrayList<>(disguiseDisplays.keySet())) {
                         clearDisguise(level, id);
                     }
-                    broadcast(ctx.getSource().getServer(), "Escondite detenido.");
+                    restoreAllPlayersVisibility(ctx.getSource().getServer());
+                    showScreenBanner(ctx.getSource().getServer(), "§c§lESCONDITE", "§fHa terminado");
+                    broadcast(ctx.getSource().getServer(), "§c§lEscondite detenido. §r§aSkins restauradas.");
                     return 1;
                 }))
             );
@@ -319,7 +327,8 @@ public class FoviMinigamesMod implements ModInitializer {
         }
         if (alive.size() <= 1) {
             String winner = alive.isEmpty() ? "nadie" : alive.get(0).getName().getString();
-            broadcast(server, "¡TNT Tag terminado! Ganador: " + winner);
+            broadcastWinners(server, "TNT TAG", List.of(winner));
+            showScreenBanner(server, "§6§lTNT TAG TERMINADO", "§a§lGanador: " + winner);
             tntActive = false;
             tntCarrierTicks.clear();
             tntAlive.clear();
@@ -341,7 +350,8 @@ public class FoviMinigamesMod implements ModInitializer {
             tntCarrierTicks.put(holder.getUUID(), 15 * 20);
             names.add(holder.getName().getString());
         }
-        broadcast(server, "Ronda " + round + ": " + String.join(", ", names) + " tiene la TNT.");
+        if (round == 1) { showScreenBanner(server, "§c§lTNT TAG", "§eHa comenzado"); }
+        broadcast(server, "§e§lRonda " + round + ": §c§l" + String.join("§f, §c§l", names) + " §r§ftiene la TNT.");
     }
 
     private static void passTnt(ServerLevel level, ServerPlayer from, ServerPlayer to) {
@@ -388,7 +398,8 @@ public class FoviMinigamesMod implements ModInitializer {
                 ServerPlayer sp = server.getPlayerList().getPlayer(id);
                 if (sp != null) winner = sp.getName().getString();
             }
-            broadcast(server, "¡TNT Tag terminado! Ganador: " + winner);
+            broadcastWinners(server, "TNT TAG", List.of(winner));
+            showScreenBanner(server, "§6§lTNT TAG TERMINADO", "§a§lGanador: " + winner);
             tntActive = false;
             tntCarrierTicks.clear();
             tntAlive.clear();
@@ -446,6 +457,10 @@ public class FoviMinigamesMod implements ModInitializer {
     private static void clearDisguise(ServerLevel level, UUID playerId) {
         hiderDisguises.remove(playerId);
         UUID displayId = disguiseDisplays.remove(playerId);
+        if (level != null && level.getServer() != null) {
+            ServerPlayer _sp = level.getServer().getPlayerList().getPlayer(playerId);
+            if (_sp != null) _sp.setInvisible(false);
+        }
         if (displayId != null) {
             Entity e = level.getEntity(displayId);
             if (e != null) e.discard();
@@ -490,7 +505,8 @@ public class FoviMinigamesMod implements ModInitializer {
         ServerPlayer p = source.getPlayer();
         if (p != null) {
             applyDisguise(p.level(), p, Blocks.OAK_LOG.defaultBlockState());
-            p.sendSystemMessage(Component.literal("§6[FoviStudios] §fEscondite iniciado (7m). Clic derecho en un bloque para cambiar disfraz."));
+            showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (7m)");
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(7m). Clic derecho en un bloque para cambiar disfraz."));
         }
         return 1;
     }
@@ -518,6 +534,41 @@ public class FoviMinigamesMod implements ModInitializer {
             p.sendSystemMessage(Component.literal("§6[FoviStudios] §fCofre HG entregado con loot aleatorio de Hunger Games."));
         }
         return 1;
+    }
+
+
+    private static void showScreenBanner(MinecraftServer server, String title, String subtitle) {
+        if (server == null) return;
+        Component t = Component.literal(title);
+        Component s = Component.literal(subtitle);
+        ClientboundSetTitlesAnimationPacket anim = new ClientboundSetTitlesAnimationPacket(10, 50, 15);
+        ClientboundSetTitleTextPacket tp = new ClientboundSetTitleTextPacket(t);
+        ClientboundSetSubtitleTextPacket spkt = new ClientboundSetSubtitleTextPacket(s);
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.connection.send(anim);
+            sp.connection.send(tp);
+            sp.connection.send(spkt);
+        }
+    }
+
+    private static void broadcastWinners(MinecraftServer server, String gameName, Collection<String> winners) {
+        if (server == null) return;
+        String joined = (winners == null || winners.isEmpty())
+            ? "§7Nadie"
+            : String.join("§f, §a§l", winners);
+        Component msg = Component.literal(
+            "§6§l★ §e§l" + gameName + " §6§l★ §r§fGanador(es): §a§l" + joined + " §6§l★"
+        );
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.sendSystemMessage(msg);
+        }
+    }
+
+    private static void restoreAllPlayersVisibility(MinecraftServer server) {
+        if (server == null) return;
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.setInvisible(false);
+        }
     }
 
 }
