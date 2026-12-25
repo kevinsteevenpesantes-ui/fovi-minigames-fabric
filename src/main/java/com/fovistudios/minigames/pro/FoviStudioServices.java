@@ -8,6 +8,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -25,12 +26,14 @@ import net.minecraft.world.effect.MobEffects;
  */
 public final class FoviStudioServices {
     private static final ServerBossEvent TNT_BOSS_BAR = new ServerBossEvent(
+        UUID.randomUUID(),
         Component.literal("§c§lTNT TAG §7— §fEsperando inicio"),
         BossEvent.BossBarColor.RED,
         BossEvent.BossBarOverlay.NOTCHED_10
     );
 
     private static final ServerBossEvent HIDE_BOSS_BAR = new ServerBossEvent(
+        UUID.randomUUID(),
         Component.literal("§a§lESCONDITE §7— §fEsperando inicio"),
         BossEvent.BossBarColor.GREEN,
         BossEvent.BossBarOverlay.NOTCHED_12
