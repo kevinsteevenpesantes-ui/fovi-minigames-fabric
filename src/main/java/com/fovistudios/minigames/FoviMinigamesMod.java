@@ -1,4 +1,12 @@
 package com.fovistudios.minigames;
+import com.fovistudios.minigames.pro.FoviModerationService;
+import java.net.SocketAddress;
+import java.util.Date;
+import net.minecraft.server.players.IpBanList;
+import net.minecraft.server.players.IpBanListEntry;
+import net.minecraft.server.players.NameMap;
+import net.minecraft.server.players.UserBanList;
+import net.minecraft.server.players.UserBanListEntry;
 import com.fovistudios.minigames.pro.FoviRankService;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -91,6 +99,7 @@ public class FoviMinigamesMod implements ModInitializer {
     public void onInitialize() {
         FoviStudioServices.ensureDefaultConfig();
         FoviRankService.load();
+        FoviModerationService.load();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             FoviStudioServices.clearAllBossBarsAndEffects(server);
         });
@@ -132,7 +141,9 @@ public class FoviMinigamesMod implements ModInitializer {
             .then(Commands.literal("set")
                 .requires(source -> {
                     ServerPlayer sp = source.getPlayer();
-                    return sp == null || FoviRankService.hasPermission(sp, FoviRankService.Rank.ADMIN);
+                    if (sp == null) return true;
+                    if (source.getServer() != null && source.getServer().getPlayerList().isOp(sp.nameAndId())) return true;
+                    return FoviRankService.hasPermission(sp, FoviRankService.Rank.ADMIN);
                 })
                 .then(Commands.argument("jugador", EntityArgument.player())
                     .then(Commands.argument("rol", StringArgumentType.word()).executes(ctx -> {
@@ -144,9 +155,12 @@ public class FoviMinigamesMod implements ModInitializer {
                             return 0;
                         }
                         ServerPlayer actor = ctx.getSource().getPlayer();
+                        boolean actorIsOp = actor != null && ctx.getSource().getServer() != null
+                            && ctx.getSource().getServer().getPlayerList().isOp(actor.nameAndId());
                         if (actor != null && r == FoviRankService.Rank.OWNER
+                            && !actorIsOp
                             && !FoviRankService.hasPermission(actor, FoviRankService.Rank.OWNER)) {
-                            ctx.getSource().sendFailure(Component.literal("§cSolo un §b§lOWNER §cpuede asignar el rango Owner."));
+                            ctx.getSource().sendFailure(Component.literal("§cSolo un §b§lOWNER §co jugador con OP puede asignar Owner."));
                             return 0;
                         }
                         FoviRankService.setRank(ctx.getSource().getServer(), target, r);
@@ -157,6 +171,116 @@ public class FoviMinigamesMod implements ModInitializer {
                         return 1;
                     }))))
         );
+
+        
+        dispatcher.register(Commands.literal("kick")
+            .requires(source -> {
+                ServerPlayer sp = source.getPlayer();
+                if (sp == null) return true;
+                if (source.getServer() != null && source.getServer().getPlayerList().isOp(sp.nameAndId())) return true;
+                return FoviRankService.hasPermission(sp, FoviRankService.Rank.MOD);
+            })
+            .then(Commands.argument("jugador", EntityArgument.player())
+                .executes(ctx -> {
+                    ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
+                    target.connection.disconnect(Component.literal("§cHas sido expulsado por el staff de FoviStudios."));
+                    ctx.getSource().sendSuccess(() -> Component.literal("§eJugador expulsado: §f" + target.getScoreboardName()), true);
+                    return 1;
+                })));
+
+        dispatcher.register(Commands.literal("ban")
+            .requires(source -> {
+                ServerPlayer sp = source.getPlayer();
+                if (sp == null) return true;
+                if (source.getServer() != null && source.getServer().getPlayerList().isOp(sp.nameAndId())) return true;
+                return FoviRankService.hasPermission(sp, FoviRankService.Rank.ADMIN);
+            })
+            .then(Commands.argument("jugador", EntityArgument.player())
+                .executes(ctx -> {
+                    ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
+                    UserBanList bans = ctx.getSource().getServer().getPlayerList().getBans();
+                    UserBanListEntry entry = new UserBanListEntry(target.nameAndId(), new Date(), "FoviStudios", null, "Baneado por staff");
+                    bans.add(entry);
+                    target.connection.disconnect(Component.literal("§cHas sido baneado del servidor."));
+                    ctx.getSource().sendSuccess(() -> Component.literal("§cJugador baneado: §f" + target.getScoreboardName()), true);
+                    return 1;
+                })));
+
+        dispatcher.register(Commands.literal("ban-ip")
+            .requires(source -> {
+                ServerPlayer sp = source.getPlayer();
+                if (sp == null) return true;
+                if (source.getServer() != null && source.getServer().getPlayerList().isOp(sp.nameAndId())) return true;
+                return FoviRankService.hasPermission(sp, FoviRankService.Rank.ADMIN);
+            })
+            .then(Commands.argument("jugador", EntityArgument.player())
+                .executes(ctx -> {
+                    ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
+                    SocketAddress addr = target.connection.getRemoteAddress();
+                    String ip = addr != null ? addr.toString().replaceFirst("^/", "").split(":")[0] : "";
+                    if (ip.isBlank()) {
+                        ctx.getSource().sendFailure(Component.literal("§cNo se pudo obtener la IP del jugador."));
+                        return 0;
+                    }
+                    IpBanList ipBans = ctx.getSource().getServer().getPlayerList().getIpBans();
+                    IpBanListEntry entry = new IpBanListEntry(ip, new Date(), "FoviStudios", null, "IP baneada por staff");
+                    ipBans.add(entry);
+                    target.connection.disconnect(Component.literal("§cTu IP ha sido baneada del servidor."));
+                    ctx.getSource().sendSuccess(() -> Component.literal("§cIP baneada para §f" + target.getScoreboardName() + " §c(" + ip + ")"), true);
+                    return 1;
+                })));
+
+        dispatcher.register(Commands.literal("mute")
+            .requires(source -> {
+                ServerPlayer sp = source.getPlayer();
+                if (sp == null) return true;
+                if (source.getServer() != null && source.getServer().getPlayerList().isOp(sp.nameAndId())) return true;
+                return FoviRankService.hasPermission(sp, FoviRankService.Rank.HELPER);
+            })
+            .then(Commands.argument("jugador", EntityArgument.player())
+                .then(Commands.argument("duracion", StringArgumentType.word()).executes(ctx -> {
+                    ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
+                    String raw = StringArgumentType.getString(ctx, "duracion");
+                    int sec = foviParseDurationSeconds(raw, 300);
+                    ServerPlayer actor = ctx.getSource().getPlayer();
+                    boolean isOp = actor != null && ctx.getSource().getServer() != null
+                        && ctx.getSource().getServer().getPlayerList().isOp(actor.nameAndId());
+                    if (actor != null && !isOp) {
+                        FoviRankService.Rank r = FoviRankService.getRank(actor.getUUID());
+                        if (r == FoviRankService.Rank.HELPER && sec > 15 * 60) {
+                            ctx.getSource().sendFailure(Component.literal("§cHelper solo puede mutear hasta 15m."));
+                            return 0;
+                        }
+                        if (r == FoviRankService.Rank.MOD && sec > 24 * 3600) {
+                            ctx.getSource().sendFailure(Component.literal("§cMod solo puede mutear hasta 24h."));
+                            return 0;
+                        }
+                    }
+                    FoviModerationService.mute(target.getUUID(), sec);
+                    String label = foviFormatDuration(sec);
+                    ctx.getSource().sendSuccess(() -> Component.literal("§eJugador muteado: §f" + target.getScoreboardName() + " §epor §f" + label), true);
+                    target.sendSystemMessage(Component.literal("§cHas sido muteado por §f" + label + "§c."));
+                    return 1;
+                }))));
+
+        dispatcher.register(Commands.literal("unmute")
+            .requires(source -> {
+                ServerPlayer sp = source.getPlayer();
+                if (sp == null) return true;
+                if (source.getServer() != null && source.getServer().getPlayerList().isOp(sp.nameAndId())) return true;
+                return FoviRankService.hasPermission(sp, FoviRankService.Rank.HELPER);
+            })
+            .then(Commands.argument("jugador", EntityArgument.player()).executes(ctx -> {
+                ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
+                boolean removed = FoviModerationService.unmute(target.getUUID());
+                if (!removed) {
+                    ctx.getSource().sendFailure(Component.literal("§eEse jugador no estaba muteado."));
+                    return 0;
+                }
+                ctx.getSource().sendSuccess(() -> Component.literal("§aMute retirado a §f" + target.getScoreboardName()), true);
+                target.sendSystemMessage(Component.literal("§aYa puedes volver a hablar en el chat."));
+                return 1;
+            }));
 
         dispatcher.register(Commands.literal("tnttag")
                 .then(Commands.literal("comenzar").executes(ctx -> {
@@ -272,6 +396,11 @@ public class FoviMinigamesMod implements ModInitializer {
         });
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
             if (sender != null && sender.level() != null && sender.level().getServer() != null) {
+                long muteRem = FoviModerationService.getRemainingSeconds(sender.getUUID());
+                if (muteRem > 0) {
+                    sender.sendSystemMessage(Component.literal("§cEstas muteado. Tiempo restante: §f" + foviFormatDuration((int) Math.min(Integer.MAX_VALUE, muteRem))));
+                    return false;
+                }
                 Component formatted = FoviRankService.formatChatMessage(sender, message.signedContent());
                 for (ServerPlayer sp : sender.level().getServer().getPlayerList().getPlayers()) {
                     sp.sendSystemMessage(formatted);
