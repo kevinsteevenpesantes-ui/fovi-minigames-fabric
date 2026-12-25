@@ -309,7 +309,8 @@ public class FoviMinigamesMod implements ModInitializer {
     }
 
     private static void promoteHiderToHunter(ServerLevel level, ServerPlayer target) {
-        Entity disp = disguiseDisplays.remove(target.getUUID());
+        UUID dispId = disguiseDisplays.remove(target.getUUID());
+        Entity disp = dispId != null ? level.getEntity(dispId) : null;
         if (disp != null) disp.discard();
         hiderDisguises.remove(target.getUUID());
         equipHunter(target);
@@ -320,7 +321,8 @@ public class FoviMinigamesMod implements ModInitializer {
         hiderDisguises.put(player.getUUID(), state);
         player.setInvisible(true);
 
-        Entity old = disguiseDisplays.remove(player.getUUID());
+        UUID oldId = disguiseDisplays.remove(player.getUUID());
+        Entity old = oldId != null ? level.getEntity(oldId) : null;
         if (old != null) old.discard();
 
         Display.BlockDisplay display = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
