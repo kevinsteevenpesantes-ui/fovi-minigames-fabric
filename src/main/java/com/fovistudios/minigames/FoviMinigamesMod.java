@@ -135,7 +135,7 @@ public class FoviMinigamesMod implements ModInitializer {
                     if (p != null) {
                         ServerLevel level = p.level();
                         BlockPos base = p.blockPosition().relative(p.getDirection(), 3);
-                        BlockPos dropPos = base.above(8);
+                        BlockPos dropPos = base;
                         level.setBlockAndUpdate(dropPos, Blocks.CHEST.defaultBlockState());
                         fillChestAt(level, dropPos, true);
                         broadcast(ctx.getSource().getServer(), "Supply Drop lanzado en X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
@@ -435,7 +435,10 @@ public class FoviMinigamesMod implements ModInitializer {
 
         Display.BlockDisplay display = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
         display.setBlockState(state);
-        display.setPos(player.getX(), player.getY(), player.getZ());
+        BlockPos bp = player.blockPosition();
+        display.setPos(bp.getX(), bp.getY(), bp.getZ());
+        display.setYRot(0.0f);
+        display.setXRot(0.0f);
         level.addFreshEntity(display);
         disguiseDisplays.put(player.getUUID(), display.getUUID());
     }
@@ -455,7 +458,10 @@ public class FoviMinigamesMod implements ModInitializer {
             if (player == null) continue;
             Entity disp = player.level().getEntity(entry.getValue());
             if (disp != null) {
-                disp.setPos(player.getX(), player.getY(), player.getZ());
+                BlockPos bp = player.blockPosition();
+                disp.setPos(bp.getX(), bp.getY(), bp.getZ());
+                disp.setYRot(0.0f);
+                disp.setXRot(0.0f);
             }
         }
     }
@@ -492,7 +498,7 @@ public class FoviMinigamesMod implements ModInitializer {
     public static int spawnSupplyDrop(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         BlockPos base = BlockPos.containing(source.getPosition());
-        BlockPos dropPos = base.above(8);
+        BlockPos dropPos = base;
         level.setBlockAndUpdate(dropPos, Blocks.CHEST.defaultBlockState());
         fillChestAt(level, dropPos, true);
         broadcast(source.getServer(), "Supply Drop lanzado en X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
