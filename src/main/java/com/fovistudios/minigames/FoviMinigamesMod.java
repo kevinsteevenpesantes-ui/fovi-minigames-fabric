@@ -1,4 +1,7 @@
 package com.fovistudios.minigames;
+import com.fovistudios.minigames.pro.FoviRankService;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.minecraft.commands.arguments.EntityArgument;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -87,12 +90,14 @@ public class FoviMinigamesMod implements ModInitializer {
     @Override
     public void onInitialize() {
         FoviStudioServices.ensureDefaultConfig();
+        FoviRankService.load();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             FoviStudioServices.clearAllBossBarsAndEffects(server);
         });
         registerCommands();
         registerHooks();
         registerDisconnectCleanup();
+        registerRankHooks();
     }
 
     private void registerCommands() {
@@ -107,7 +112,52 @@ public class FoviMinigamesMod implements ModInitializer {
                 }))
             );
 
-            dispatcher.register(Commands.literal("tnttag")
+            
+        dispatcher.register(Commands.literal("rango")
+            .then(Commands.literal("lista").executes(ctx -> {
+                ctx.getSource().sendSuccess(() -> Component.literal(
+                    "§6§lRangos FoviStudios: §b§lOWNER §8| §c§lADMIN §8| §2§lMOD §8| §6§lHELPER §8| §5§lROLEPLAYER §8| §a§lJUGADOR"
+                ), false);
+                return 1;
+            }))
+            .then(Commands.literal("info")
+                .then(Commands.argument("jugador", EntityArgument.player()).executes(ctx -> {
+                    ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
+                    FoviRankService.Rank r = FoviRankService.getRank(target.getUUID());
+                    ctx.getSource().sendSuccess(() -> Component.literal(
+                        "§eRango de §f" + target.getScoreboardName() + "§e: " + r.prefix() + r.displayName
+                    ), false);
+                    return 1;
+                })))
+            .then(Commands.literal("set")
+                .requires(src -> {
+                    ServerPlayer sp = src.getPlayer();
+                    return sp == null || FoviRankService.hasPermission(sp, FoviRankService.Rank.ADMIN);
+                })
+                .then(Commands.argument("jugador", EntityArgument.player())
+                    .then(Commands.argument("rol", StringArgumentType.word()).executes(ctx -> {
+                        ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
+                        String rolRaw = StringArgumentType.getString(ctx, "rol");
+                        FoviRankService.Rank r = FoviRankService.Rank.fromString(rolRaw);
+                        if (r == null) {
+                            ctx.getSource().sendFailure(Component.literal("§cRango inválido. Usa: owner, admin, mod, helper, roleplayer, jugador"));
+                            return 0;
+                        }
+                        ServerPlayer actor = ctx.getSource().getPlayer();
+                        if (actor != null && r == FoviRankService.Rank.OWNER && !FoviRankService.hasPermission(actor, FoviRankService.Rank.OWNER)) {
+                            ctx.getSource().sendFailure(Component.literal("§cSolo un §b§lOWNER §cpuede asignar el rango Owner."));
+                            return 0;
+                        }
+                        FoviRankService.setRank(ctx.getSource().getServer(), target, r);
+                        ctx.getSource().sendSuccess(() -> Component.literal(
+                            "§aRango actualizado: §f" + target.getScoreboardName() + " §aahora es " + r.prefix() + r.displayName
+                        ), true);
+                        target.sendSystemMessage(Component.literal("§aTu nuevo rango es: " + r.prefix() + r.displayName));
+                        return 1;
+                    }))))
+        );
+
+        dispatcher.register(Commands.literal("tnttag")
                 .then(Commands.literal("comenzar").executes(ctx -> {
                     FOVI_TNT_ROUND_MAX_SEC = 30;
 
@@ -211,6 +261,23 @@ public class FoviMinigamesMod implements ModInitializer {
                     return 1;
                 }))
             );
+        });
+    }
+
+    private void registerRankHooks() {
+
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            FoviRankService.ensureDefaultRank(server, handler.player);
+        });
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
+            if (sender != null && sender.getServer() != null) {
+                Component formatted = FoviRankService.formatChatMessage(sender, message.signedContent());
+                for (ServerPlayer sp : sender.getServer().getPlayerList().getPlayers()) {
+                    sp.sendSystemMessage(formatted);
+                }
+                return false;
+            }
+            return true;
         });
     }
 
