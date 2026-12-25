@@ -783,7 +783,7 @@ int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,
             int val = Integer.parseInt(clean);
             return Math.max(5, Math.min(3600, val));
         }
-        Matcher m = Pattern.compile("(\d+)([ms])").matcher(clean);
+        Matcher m = Pattern.compile("(\\d+)([ms])").matcher(clean);
         int total = 0;
         boolean matched = false;
         while (m.find()) {
