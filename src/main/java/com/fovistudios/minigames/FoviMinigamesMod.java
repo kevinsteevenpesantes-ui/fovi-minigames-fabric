@@ -391,7 +391,7 @@ public class FoviMinigamesMod implements ModInitializer {
     }
     }
 
-    private void registerRankHooks() {
+        private void registerRankHooks() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             FoviRankService.ensureDefaultRank(server, handler.player);
         });
@@ -1003,6 +1003,41 @@ int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,
         if (m > 0 && s > 0) return m + "m " + s + "s";
         if (m > 0) return m + "m";
         return s + "s";
+    
+    private static boolean foviIsOp(net.minecraft.commands.CommandSourceStack source, ServerPlayer player) {
+        if (player == null || source == null || source.getServer() == null) return false;
+        Object list = source.getServer().getPlayerList();
+        try {
+            Object profile = player.getClass().getMethod("nameAndId").invoke(player);
+            for (var m : list.getClass().getMethods()) {
+                if (m.getName().equals("isOp") && m.getParameterCount() == 1) {
+                    Object res = m.invoke(list, profile);
+                    if (res instanceof Boolean b && b) return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        try {
+            Object ops = list.getClass().getMethod("getOps").invoke(list);
+            for (var m : ops.getClass().getMethods()) {
+                if (m.getName().equals("get") && m.getParameterCount() == 1) {
+                    Object profile = player.getClass().getMethod("nameAndId").invoke(player);
+                    if (m.invoke(ops, profile) != null) return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private static void foviBanUser(net.minecraft.commands.CommandSourceStack source, ServerPlayer target) {
+        UserBanList bans = source.getServer().getPlayerList().getBans();
+        try {
+            Object profile = target.getClass().getMethod("nameAndId").invoke(target);
+            var ctor = UserBanListEntry.class.getConstructor(profile.getClass(), Date.class, String.class, Date.class, String.class);
+            UserBanListEntry entry = ctor.newInstance(profile, new Date(), "FoviStudios", null, "Baneado por staff");
+            bans.add(entry);
+        } catch (Exception e) {
+            source.getServer().getCommands().performPrefixedCommand(source.withSuppressedOutput(), "ban " + target.getScoreboardName() + " Baneado por staff");
+        }
     }
 
 }
