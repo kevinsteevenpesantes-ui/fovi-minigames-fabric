@@ -387,6 +387,7 @@ public class FoviMinigamesMod implements ModInitializer {
             );
     }
 
+
     private void registerRankHooks() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             FoviRankService.ensureDefaultRank(server, handler.player);
