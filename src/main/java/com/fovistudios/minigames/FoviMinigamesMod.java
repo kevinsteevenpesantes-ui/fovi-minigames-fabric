@@ -385,7 +385,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     return 1;
                 }))
             );
-        });
     }
 
     private void registerRankHooks() {
