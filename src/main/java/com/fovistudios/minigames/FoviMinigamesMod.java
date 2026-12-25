@@ -270,9 +270,9 @@ public class FoviMinigamesMod implements ModInitializer {
             FoviRankService.ensureDefaultRank(server, handler.player);
         });
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
-            if (sender != null && sender.getServer() != null) {
+            if (sender != null && sender.level() != null && sender.level().getServer() != null) {
                 Component formatted = FoviRankService.formatChatMessage(sender, message.signedContent());
-                for (ServerPlayer sp : sender.getServer().getPlayerList().getPlayers()) {
+                for (ServerPlayer sp : sender.level().getServer().getPlayerList().getPlayers()) {
                     sp.sendSystemMessage(formatted);
                 }
                 return false;
