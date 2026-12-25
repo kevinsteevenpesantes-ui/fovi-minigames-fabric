@@ -1,0 +1,608 @@
+package com.fovistudios.minigames;
+import java.util.Collection;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.commands.CommandSourceStack;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+public class FoviMinigamesMod implements ModInitializer {
+    public static final String MOD_ID = "fovi_minigames";
+
+    private static final Random RNG = new Random();
+    private static final Set<BlockPos> FILLED_HG_CHESTS = new HashSet<>();
+    private static final Set<BlockPos> FILLED_DROP_CHESTS = new HashSet<>();
+
+    private static final Map<UUID, UUID> disguiseDisplays = new HashMap<>();
+    private static final Map<UUID, BlockState> hiderDisguises = new HashMap<>();
+
+    private static boolean tntActive = false;
+    private static int tntRound = 0;
+    private static int tntRoundTicks = 0;
+    private static int lastAnnouncedSec = -1;
+    private static final Map<UUID, Integer> tntCarrierTicks = new HashMap<>();
+    private static final Set<UUID> tntAlive = new HashSet<>();
+
+    @Override
+    public void onInitialize() {
+        registerCommands();
+        registerHooks();
+    }
+
+    private void registerCommands() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            dispatcher.register(Commands.literal("minijuegos")
+                .then(Commands.literal("comandos").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayer();
+                    if (p != null) {
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §fComandos: /tnttag comenzar|detener, /escondite comenzar|detener, /hg cofre, /drop lanzar"));
+                    }
+                    return 1;
+                }))
+            );
+
+            dispatcher.register(Commands.literal("tnttag")
+                .then(Commands.literal("comenzar").executes(ctx -> {
+                    ServerLevel level = ctx.getSource().getLevel();
+                    List<ServerPlayer> players = new ArrayList<>(level.players());
+                    startTntRound(level, players, 1);
+                    return 1;
+                }))
+                .then(Commands.literal("detener").executes(ctx -> {
+                    tntActive = false;
+                    tntRound = 0;
+                    tntCarrierTicks.clear();
+                    tntAlive.clear();
+                    showScreenBanner(ctx.getSource().getServer(), "§c§lTNT TAG", "§fHa terminado");
+                    broadcast(ctx.getSource().getServer(), "§c§lTNT Tag detenido.");
+                    return 1;
+                }))
+            );
+
+            dispatcher.register(Commands.literal("escondite")
+                .then(Commands.literal("comenzar").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayer();
+                    if (p != null) {
+                        applyDisguise(p.level(), p, Blocks.OAK_LOG.defaultBlockState());
+                        showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (7m)");
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(7m). Clic derecho en un bloque para cambiar disfraz."));
+                    }
+                    return 1;
+                }))
+                .then(Commands.literal("detener").executes(ctx -> {
+                    ServerLevel level = ctx.getSource().getLevel();
+                    for (UUID id : new ArrayList<>(disguiseDisplays.keySet())) {
+                        clearDisguise(level, id);
+                    }
+                    List<String> _hWinners = collectActiveWinnerNames(ctx.getSource().getServer(), hiderDisguises.keySet());
+                    restoreAllPlayersVisibility(ctx.getSource().getServer());
+                    showScreenBanner(ctx.getSource().getServer(), "§6§lESCONDITE TERMINADO", "§a§lGanadores anunciados");
+                    broadcastWinners(ctx.getSource().getServer(), "ESCONDITE", _hWinners);
+                    broadcast(ctx.getSource().getServer(), "§c§lEscondite detenido. §r§aSkins restauradas.");
+                    return 1;
+                }))
+            );
+
+            dispatcher.register(Commands.literal("hg")
+                .then(Commands.literal("cofre").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayer();
+                    if (p != null) {
+                        ItemStack chestItem = createChestItem(false);
+                        p.getInventory().add(chestItem);
+                        BlockPos targetPos = p.blockPosition().relative(p.getDirection());
+                        if (p.level().getBlockState(targetPos).isAir()) {
+                            p.level().setBlockAndUpdate(targetPos, Blocks.CHEST.defaultBlockState());
+                            fillChestAt(p.level(), targetPos, false);
+                        }
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §fCofre HG entregado con loot aleatorio de Hunger Games."));
+                    }
+                    return 1;
+                }))
+            );
+
+            dispatcher.register(Commands.literal("drop")
+                .then(Commands.literal("lanzar").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayer();
+                    if (p != null) {
+                        ServerLevel level = p.level();
+                        BlockPos base = p.blockPosition().relative(p.getDirection(), 3);
+                        BlockPos dropPos = base;
+                        level.setBlockAndUpdate(dropPos, Blocks.CHEST.defaultBlockState());
+                        fillChestAt(level, dropPos, true);
+                        broadcast(ctx.getSource().getServer(), "Supply Drop lanzado en X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
+                    }
+                    return 1;
+                }))
+            );
+        });
+    }
+
+    private void registerHooks() {
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (!world.isClientSide() && world instanceof ServerLevel serverLevel) {
+                BlockPos pos = hitResult.getBlockPos();
+                BlockState state = serverLevel.getBlockState(pos);
+
+                if (player instanceof ServerPlayer sp && hiderDisguises.containsKey(sp.getUUID()) && !state.isAir()) {
+                    applyDisguise(serverLevel, sp, state);
+                }
+
+                if (state.getBlock() instanceof ChestBlock) {
+                    ItemStack held = player.getItemInHand(hand);
+                    CustomData data = held.get(DataComponents.CUSTOM_DATA);
+                    boolean isDropItem = data != null && data.copyTag().getBoolean("FoviDropChest").orElse(false);
+                    boolean isHgItem = data != null && data.copyTag().getBoolean("FoviHgChest").orElse(false);
+
+                    BlockEntity be = serverLevel.getBlockEntity(pos);
+                    String customName = (be instanceof ChestBlockEntity chest && chest.getCustomName() != null)
+                        ? chest.getCustomName().getString()
+                        : "";
+
+                    if (isDropItem || customName.contains("Drop") || customName.contains("Supply")) {
+                        BlockPos target = pos.relative(hitResult.getDirection());
+                        if (!FILLED_DROP_CHESTS.contains(target)) {
+                            fillChestAt(serverLevel, target, true);
+                        }
+                        if (!FILLED_DROP_CHESTS.contains(pos)) {
+                            fillChestAt(serverLevel, pos, true);
+                        }
+                    } else if (isHgItem || customName.contains("HG") || customName.contains("Fovi")) {
+                        BlockPos target = pos.relative(hitResult.getDirection());
+                        if (!FILLED_HG_CHESTS.contains(target)) {
+                            fillChestAt(serverLevel, target, false);
+                        }
+                        if (!FILLED_HG_CHESTS.contains(pos)) {
+                            fillChestAt(serverLevel, pos, false);
+                        }
+                    }
+                }
+            }
+            return InteractionResult.PASS;
+        });
+
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (!world.isClientSide() && world instanceof ServerLevel serverLevel && tntActive) {
+                if (player instanceof ServerPlayer attacker && entity instanceof ServerPlayer target) {
+                    passTnt(serverLevel, attacker, target);
+                }
+            }
+            return InteractionResult.PASS;
+        });
+
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            ServerLevel overworld = server.overworld();
+            if (overworld != null) {
+                tickTntTag(server, overworld);
+                syncDisguises(server);
+            }
+        });
+    }
+
+    private static void broadcast(MinecraftServer server, String msg) {
+        if (server == null) return;
+        Component text = Component.literal("§6[FoviStudios] §f" + msg);
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.sendSystemMessage(text);
+        }
+    }
+
+    private static ItemStack createChestItem(boolean upgradedDrop) {
+        ItemStack stack = new ItemStack(Items.CHEST, 1);
+        stack.set(
+            DataComponents.CUSTOM_NAME,
+            Component.literal(upgradedDrop ? "§bSupply Drop FoviStudios" : "§cCofre HG FoviStudios")
+        );
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(upgradedDrop ? "FoviDropChest" : "FoviHgChest", true);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return stack;
+    }
+
+    private static List<ItemStack> rollClassicHgLoot() {
+        List<ItemStack> pool = new ArrayList<>();
+        pool.add(new ItemStack(Items.WOODEN_SWORD, 1));
+        pool.add(new ItemStack(Items.STONE_SWORD, 1));
+        pool.add(new ItemStack(Items.STONE_AXE, 1));
+        pool.add(new ItemStack(Items.BOW, 1));
+        pool.add(new ItemStack(Items.ARROW, 12));
+        pool.add(new ItemStack(Items.FISHING_ROD, 1));
+        pool.add(new ItemStack(Items.SHIELD, 1));
+        pool.add(new ItemStack(Items.LEATHER_HELMET, 1));
+        pool.add(new ItemStack(Items.LEATHER_CHESTPLATE, 1));
+        pool.add(new ItemStack(Items.LEATHER_LEGGINGS, 1));
+        pool.add(new ItemStack(Items.LEATHER_BOOTS, 1));
+        pool.add(new ItemStack(Items.CHAINMAIL_HELMET, 1));
+        pool.add(new ItemStack(Items.CHAINMAIL_BOOTS, 1));
+        pool.add(new ItemStack(Items.COOKED_BEEF, 5));
+        pool.add(new ItemStack(Items.BREAD, 8));
+        pool.add(new ItemStack(Items.APPLE, 4));
+        pool.add(new ItemStack(Items.OAK_PLANKS, 16));
+        pool.add(new ItemStack(Items.FLINT_AND_STEEL, 1));
+        pool.add(new ItemStack(Items.SNOWBALL, 8));
+        Collections.shuffle(pool, RNG);
+        int count = 5 + RNG.nextInt(4);
+        return new ArrayList<>(pool.subList(0, Math.min(count, pool.size())));
+    }
+
+    private static List<ItemStack> rollUpgradedDropLoot() {
+        List<ItemStack> pool = new ArrayList<>();
+        pool.add(new ItemStack(Items.IRON_SWORD, 1));
+        pool.add(new ItemStack(Items.DIAMOND_SWORD, 1));
+        pool.add(new ItemStack(Items.DIAMOND_AXE, 1));
+        pool.add(new ItemStack(Items.BOW, 1));
+        pool.add(new ItemStack(Items.CROSSBOW, 1));
+        pool.add(new ItemStack(Items.ARROW, 24));
+        pool.add(new ItemStack(Items.GOLDEN_APPLE, 4));
+        pool.add(new ItemStack(Items.IRON_CHESTPLATE, 1));
+        pool.add(new ItemStack(Items.DIAMOND_HELMET, 1));
+        pool.add(new ItemStack(Items.DIAMOND_LEGGINGS, 1));
+        pool.add(new ItemStack(Items.DIAMOND_BOOTS, 1));
+        pool.add(new ItemStack(Items.ENDER_PEARL, 3));
+        pool.add(new ItemStack(Items.COOKED_BEEF, 12));
+        pool.add(new ItemStack(Items.SHIELD, 1));
+        pool.add(new ItemStack(Items.WATER_BUCKET, 1));
+        pool.add(new ItemStack(Items.TNT, 3));
+        Collections.shuffle(pool, RNG);
+        int count = 6 + RNG.nextInt(4);
+        return new ArrayList<>(pool.subList(0, Math.min(count, pool.size())));
+    }
+
+    private static void fillChestAt(ServerLevel level, BlockPos pos, boolean upgradedDrop) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (!(be instanceof ChestBlockEntity chest)) return;
+        populateContainer(chest, upgradedDrop);
+        if (upgradedDrop) {
+            FILLED_DROP_CHESTS.add(pos.immutable());
+        } else {
+            FILLED_HG_CHESTS.add(pos.immutable());
+        }
+    }
+
+    private static void populateContainer(Container container, boolean upgradedDrop) {
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            container.setItem(i, ItemStack.EMPTY);
+        }
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < container.getContainerSize(); i++) slots.add(i);
+        Collections.shuffle(slots, RNG);
+        List<ItemStack> loot = upgradedDrop ? rollUpgradedDropLoot() : rollClassicHgLoot();
+        for (int i = 0; i < loot.size(); i++) {
+            container.setItem(slots.get(i), loot.get(i).copy());
+        }
+        container.setChanged();
+    }
+
+    private static int carriersForRound(int round) {
+        if (round <= 1) return 1;
+        if (round <= 3) return 2;
+        if (round <= 5) return 3;
+        return Math.min(8, 4 + ((round - 6) / 2));
+    }
+
+    private static void startTntRound(ServerLevel level, List<ServerPlayer> players, int round) {
+        MinecraftServer server = level.getServer();
+        List<ServerPlayer> alive = new ArrayList<>();
+        for (ServerPlayer sp : players) {
+            if (sp != null && sp.isAlive() && sp.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {
+                alive.add(sp);
+            }
+        }
+        if (alive.size() <= 1) {
+            String winner = alive.isEmpty() ? "nadie" : alive.get(0).getName().getString();
+            broadcastWinners(server, "TNT TAG", List.of(winner));
+            showScreenBanner(server, "§6§lTNT TAG TERMINADO", "§a§lGanador: " + winner);
+            tntActive = false;
+            tntCarrierTicks.clear();
+            tntAlive.clear();
+            return;
+        }
+        tntActive = true;
+        tntRound = round;
+        tntRoundTicks = 30 * 20;
+        lastAnnouncedSec = -1;
+        tntCarrierTicks.clear();
+        tntAlive.clear();
+        for (ServerPlayer sp : alive) tntAlive.add(sp.getUUID());
+
+        int count = Math.min(carriersForRound(round), alive.size());
+        Collections.shuffle(alive, RNG);
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            ServerPlayer holder = alive.get(i);
+            tntCarrierTicks.put(holder.getUUID(), 15 * 20);
+            names.add(holder.getName().getString());
+        }
+        if (round == 1) { showScreenBanner(server, "§c§lTNT TAG", "§eHa comenzado"); }
+        broadcast(server, "§e§lRonda " + round + ": §c§l" + String.join("§f, §c§l", names) + " §r§ftiene la TNT.");
+    }
+
+    private static void passTnt(ServerLevel level, ServerPlayer from, ServerPlayer to) {
+        if (!tntAlive.contains(to.getUUID())) return;
+        if (tntCarrierTicks.remove(from.getUUID()) != null) {
+            tntCarrierTicks.put(to.getUUID(), 15 * 20);
+            broadcast(level.getServer(), "Ronda " + tntRound + ": " + to.getName().getString() + " ahora tiene la TNT.");
+        }
+    }
+
+    private static void eliminateHolder(MinecraftServer server, UUID uuid) {
+        tntCarrierTicks.remove(uuid);
+        tntAlive.remove(uuid);
+        ServerPlayer victim = server.getPlayerList().getPlayer(uuid);
+        String name = victim != null ? victim.getName().getString() : uuid.toString().substring(0, 8);
+        if (victim != null) {
+            ServerLevel vLevel = victim.level();
+            vLevel.playSound(null, victim.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.8f, 1.0f);
+            victim.hurtServer(vLevel, vLevel.damageSources().magic(), Float.MAX_VALUE);
+            if (victim.isAlive()) {
+                victim.kill(vLevel);
+            }
+            victim.setGameMode(GameType.SPECTATOR);
+        }
+        broadcast(server, "La ronda " + tntRound + " ha terminado y ha muerto " + name + " por la TNT.");
+    }
+
+    private static void tickTntTag(MinecraftServer server, ServerLevel level) {
+        if (!tntActive) return;
+
+        Iterator<UUID> it = tntAlive.iterator();
+        while (it.hasNext()) {
+            UUID id = it.next();
+            ServerPlayer sp = server.getPlayerList().getPlayer(id);
+            if (sp == null || sp.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
+                it.remove();
+                tntCarrierTicks.remove(id);
+            }
+        }
+
+        if (tntAlive.size() <= 1) {
+            String winner = "nadie";
+            for (UUID id : tntAlive) {
+                ServerPlayer sp = server.getPlayerList().getPlayer(id);
+                if (sp != null) winner = sp.getName().getString();
+            }
+            broadcastWinners(server, "TNT TAG", List.of(winner));
+            showScreenBanner(server, "§6§lTNT TAG TERMINADO", "§a§lGanador: " + winner);
+            tntActive = false;
+            tntCarrierTicks.clear();
+            tntAlive.clear();
+            return;
+        }
+
+        if (tntRoundTicks > 0) {
+            tntRoundTicks--;
+            int sec = (tntRoundTicks + 19) / 20;
+            if (sec != lastAnnouncedSec && (sec == 30 || sec == 20 || (sec >= 1 && sec <= 10))) {
+                lastAnnouncedSec = sec;
+                broadcast(server, "Ronda " + tntRound + ": " + sec + "s");
+            }
+        }
+
+        List<UUID> expired = new ArrayList<>();
+        for (Map.Entry<UUID, Integer> entry : new ArrayList<>(tntCarrierTicks.entrySet())) {
+            int next = entry.getValue() - 1;
+            if (next <= 0 || tntRoundTicks <= 0) {
+                expired.add(entry.getKey());
+            } else {
+                entry.setValue(next);
+            }
+        }
+
+        for (UUID id : expired) {
+            eliminateHolder(server, id);
+        }
+
+        if (tntActive && (tntRoundTicks <= 0 || tntCarrierTicks.isEmpty())) {
+            List<ServerPlayer> nextAlive = new ArrayList<>();
+            for (UUID id : tntAlive) {
+                ServerPlayer sp = server.getPlayerList().getPlayer(id);
+                if (sp != null) nextAlive.add(sp);
+            }
+            startTntRound(level, nextAlive, tntRound + 1);
+        }
+    }
+
+    private static void applyDisguise(ServerLevel level, ServerPlayer player, BlockState state) {
+        clearDisguise(level, player.getUUID());
+        hiderDisguises.put(player.getUUID(), state);
+        player.setInvisible(true);
+
+        Display.BlockDisplay display = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
+        display.setBlockState(state);
+        BlockPos bp = player.blockPosition();
+        display.setPos(bp.getX(), bp.getY(), bp.getZ());
+        display.setYRot(0.0f);
+        display.setXRot(0.0f);
+        level.addFreshEntity(display);
+        disguiseDisplays.put(player.getUUID(), display.getUUID());
+    }
+
+    private static void clearDisguise(ServerLevel level, UUID playerId) {
+        hiderDisguises.remove(playerId);
+        UUID displayId = disguiseDisplays.remove(playerId);
+        if (level != null && level.getServer() != null) {
+            ServerPlayer _sp = level.getServer().getPlayerList().getPlayer(playerId);
+            if (_sp != null) _sp.setInvisible(false);
+        }
+        if (displayId != null) {
+            Entity e = level.getEntity(displayId);
+            if (e != null) e.discard();
+        }
+    }
+
+    private static void syncDisguises(MinecraftServer server) {
+        for (Map.Entry<UUID, UUID> entry : new ArrayList<>(disguiseDisplays.entrySet())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null) continue;
+            Entity disp = player.level().getEntity(entry.getValue());
+            if (disp != null) {
+                BlockPos bp = player.blockPosition();
+                disp.setPos(bp.getX(), bp.getY(), bp.getZ());
+                disp.setYRot(0.0f);
+                disp.setXRot(0.0f);
+            }
+        }
+    }
+
+    // === COMMAND BRIDGES FOR ModCommands.java ===
+    public static int stopMinigame(CommandSourceStack source, String gameName) {
+        tntActive = false;
+        tntRound = 0;
+        tntCarrierTicks.clear();
+        tntAlive.clear();
+        ServerLevel level = source.getLevel();
+        for (UUID id : new ArrayList<>(disguiseDisplays.keySet())) {
+            clearDisguise(level, id);
+        }
+        broadcast(source.getServer(), gameName + " detenido.");
+        return 1;
+    }
+
+    public static int startTntTag(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        startTntRound(level, new ArrayList<>(level.players()), 1);
+        return 1;
+    }
+
+    public static int startHideAndSeek(CommandSourceStack source) {
+        ServerPlayer p = source.getPlayer();
+        if (p != null) {
+            applyDisguise(p.level(), p, Blocks.OAK_LOG.defaultBlockState());
+            showScreenBanner(p.level().getServer(), "§a§lESCONDITE", "§eHa comenzado (7m)");
+                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(7m). Clic derecho en un bloque para cambiar disfraz."));
+        }
+        return 1;
+    }
+
+    public static int spawnSupplyDrop(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        BlockPos base = BlockPos.containing(source.getPosition());
+        BlockPos dropPos = base;
+        level.setBlockAndUpdate(dropPos, Blocks.CHEST.defaultBlockState());
+        fillChestAt(level, dropPos, true);
+        broadcast(source.getServer(), "Supply Drop lanzado en X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
+        return 1;
+    }
+
+    public static int giveHgChestItem(CommandSourceStack source) {
+        ServerPlayer p = source.getPlayer();
+        if (p != null) {
+            ItemStack chestItem = createChestItem(false);
+            p.getInventory().add(chestItem);
+            BlockPos targetPos = p.blockPosition().relative(p.getDirection());
+            if (p.level().getBlockState(targetPos).isAir()) {
+                p.level().setBlockAndUpdate(targetPos, Blocks.CHEST.defaultBlockState());
+                fillChestAt(p.level(), targetPos, false);
+            }
+            p.sendSystemMessage(Component.literal("§6[FoviStudios] §fCofre HG entregado con loot aleatorio de Hunger Games."));
+        }
+        return 1;
+    }
+
+
+    private static void showScreenBanner(MinecraftServer server, String title, String subtitle) {
+        if (server == null) return;
+        Component t = Component.literal(title);
+        Component s = Component.literal(subtitle);
+        ClientboundSetTitlesAnimationPacket anim = new ClientboundSetTitlesAnimationPacket(10, 50, 15);
+        ClientboundSetTitleTextPacket tp = new ClientboundSetTitleTextPacket(t);
+        ClientboundSetSubtitleTextPacket spkt = new ClientboundSetSubtitleTextPacket(s);
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.connection.send(anim);
+            sp.connection.send(tp);
+            sp.connection.send(spkt);
+        }
+    }
+
+    private static void broadcastWinners(MinecraftServer server, String gameName, Collection<String> winners) {
+        if (server == null) return;
+        List<String> clean = new ArrayList<>();
+        if (winners != null) {
+            for (String w : winners) {
+                if (w != null && !w.isBlank()) clean.add(w);
+            }
+        }
+        String joined = clean.isEmpty()
+            ? "§7§oSin ganadores"
+            : "§a§l✦ " + String.join(" §e§l• §a§l✦ ", clean);
+
+        Component border = Component.literal("§6§m========================================");
+        Component header = Component.literal("§6§l🏆 §e§lFIN DE " + gameName.toUpperCase() + " §6§l🏆");
+        Component body = Component.literal("§fGanador(es): " + joined);
+        Component footer = Component.literal("§6§m========================================");
+
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.sendSystemMessage(border);
+            sp.sendSystemMessage(header);
+            sp.sendSystemMessage(body);
+            sp.sendSystemMessage(footer);
+        }
+    }
+
+    private static List<String> collectActiveWinnerNames(MinecraftServer server, Set<UUID> preferredIds) {
+        List<String> names = new ArrayList<>();
+        if (server == null) return names;
+        if (preferredIds != null && !preferredIds.isEmpty()) {
+            for (UUID id : preferredIds) {
+                ServerPlayer sp = server.getPlayerList().getPlayer(id);
+                if (sp != null && sp.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {
+                    names.add(sp.getName().getString());
+                }
+            }
+        }
+        if (names.isEmpty()) {
+            for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                if (sp.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {
+                    names.add(sp.getName().getString());
+                }
+            }
+        }
+        return names;
+    }
+
+    private static void restoreAllPlayersVisibility(MinecraftServer server) {
+        if (server == null) return;
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.setInvisible(false);
+        }
+    }
+
+}

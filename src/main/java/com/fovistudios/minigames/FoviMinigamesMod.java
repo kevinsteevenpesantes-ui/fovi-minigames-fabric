@@ -1,4 +1,13 @@
 package com.fovistudios.minigames;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import java.util.Collection;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -46,6 +55,11 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class FoviMinigamesMod implements ModInitializer {
+
+    private static final Map<UUID, Long> FOVI_TNT_PASS_COOLDOWN_MS = new HashMap<>();
+    private static int FOVI_HIDE_TICKS = 0;
+    private static int FOVI_QOL_TICK = 0;
+
     public static final String MOD_ID = "fovi_minigames";
 
     private static final Random RNG = new Random();
@@ -66,6 +80,7 @@ public class FoviMinigamesMod implements ModInitializer {
     public void onInitialize() {
         registerCommands();
         registerHooks();
+        registerDisconnectCleanup();
     }
 
     private void registerCommands() {
@@ -84,7 +99,7 @@ public class FoviMinigamesMod implements ModInitializer {
                 .then(Commands.literal("comenzar").executes(ctx -> {
                     ServerLevel level = ctx.getSource().getLevel();
                     List<ServerPlayer> players = new ArrayList<>(level.players());
-                    startTntRound(level, players, 1);
+                    if (tntActive) { broadcast(level.getServer(), "§eYa hay una partida de TNT Tag en curso."); } else { startTntRound(level, players, 1); }
                     return 1;
                 }))
                 .then(Commands.literal("detener").executes(ctx -> {
@@ -148,11 +163,27 @@ public class FoviMinigamesMod implements ModInitializer {
                         BlockPos dropPos = base;
                         level.setBlockAndUpdate(dropPos, Blocks.CHEST.defaultBlockState());
                         fillChestAt(level, dropPos, true);
-                        broadcast(ctx.getSource().getServer(), "Supply Drop lanzado en X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
+                        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, dropPos.getX() + 0.5, dropPos.getY() + 1.0, dropPos.getZ() + 0.5, 25, 0.4, 0.8, 0.4, 0.02);
+                        level.playSound(null, dropPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2f, 1.2f);
+                        showScreenBanner(ctx.getSource().getServer(), "§b§lSUPPLY DROP", "§fEn X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
+                        broadcast(ctx.getSource().getServer(), "§b§lSupply Drop lanzado §r§fen X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
                     }
                     return 1;
                 }))
             );
+        });
+    }
+
+    private void registerDisconnectCleanup() {
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ServerPlayer player = handler.player;
+            UUID id = player.getUUID();
+            tntCarrierTicks.remove(id);
+            tntAlive.remove(id);
+            FOVI_TNT_PASS_COOLDOWN_MS.remove(id);
+            clearDisguise(player.level(), id);
+            player.setInvisible(false);
         });
     }
 
@@ -164,6 +195,7 @@ public class FoviMinigamesMod implements ModInitializer {
 
                 if (player instanceof ServerPlayer sp && hiderDisguises.containsKey(sp.getUUID()) && !state.isAir()) {
                     applyDisguise(serverLevel, sp, state);
+                    foviSendActionBar(sp, "§aDisfraz actualizado: §e" + state.getBlock().getName().getString());
                 }
 
                 if (state.getBlock() instanceof ChestBlock) {
@@ -213,6 +245,7 @@ public class FoviMinigamesMod implements ModInitializer {
             if (overworld != null) {
                 tickTntTag(server, overworld);
                 syncDisguises(server);
+                foviTickQol(server, overworld);
             }
         });
     }
@@ -330,6 +363,7 @@ public class FoviMinigamesMod implements ModInitializer {
             String winner = alive.isEmpty() ? "nadie" : alive.get(0).getName().getString();
             broadcastWinners(server, "TNT TAG", List.of(winner));
             showScreenBanner(server, "§6§lTNT TAG TERMINADO", "§a§lGanador: " + winner);
+            foviPlayVictorySound(server);
             tntActive = false;
             tntCarrierTicks.clear();
             tntAlive.clear();
@@ -356,6 +390,10 @@ public class FoviMinigamesMod implements ModInitializer {
     }
 
     private static void passTnt(ServerLevel level, ServerPlayer from, ServerPlayer to) {
+        long now = System.currentTimeMillis();
+        long last = FOVI_TNT_PASS_COOLDOWN_MS.getOrDefault(from.getUUID(), 0L);
+        if (now - last < 750L) return;
+        FOVI_TNT_PASS_COOLDOWN_MS.put(from.getUUID(), now);
         if (!tntAlive.contains(to.getUUID())) return;
         if (tntCarrierTicks.remove(from.getUUID()) != null) {
             tntCarrierTicks.put(to.getUUID(), 15 * 20);
@@ -401,6 +439,7 @@ public class FoviMinigamesMod implements ModInitializer {
             }
             broadcastWinners(server, "TNT TAG", List.of(winner));
             showScreenBanner(server, "§6§lTNT TAG TERMINADO", "§a§lGanador: " + winner);
+            foviPlayVictorySound(server);
             tntActive = false;
             tntCarrierTicks.clear();
             tntAlive.clear();
@@ -518,7 +557,10 @@ public class FoviMinigamesMod implements ModInitializer {
         BlockPos dropPos = base;
         level.setBlockAndUpdate(dropPos, Blocks.CHEST.defaultBlockState());
         fillChestAt(level, dropPos, true);
-        broadcast(source.getServer(), "Supply Drop lanzado en X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
+        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, dropPos.getX() + 0.5, dropPos.getY() + 1.0, dropPos.getZ() + 0.5, 25, 0.4, 0.8, 0.4, 0.02);
+        level.playSound(null, dropPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2f, 1.2f);
+        showScreenBanner(source.getServer(), "§b§lSUPPLY DROP", "§fEn X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
+        broadcast(source.getServer(), "§b§lSupply Drop lanzado §r§fen X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
         return 1;
     }
 
@@ -602,6 +644,76 @@ public class FoviMinigamesMod implements ModInitializer {
         if (server == null) return;
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
             sp.setInvisible(false);
+        }
+    }
+
+
+    private static void foviSendActionBar(ServerPlayer player, String text) {
+        if (player == null || player.connection == null) return;
+        player.connection.send(new ClientboundSetActionBarTextPacket(Component.literal(text)));
+    }
+
+    private static void foviApplyLightEnchant(ServerLevel level, ItemStack stack, net.minecraft.resources.ResourceKey<Enchantment> key, int lvl) {
+        if (level == null || stack == null || stack.isEmpty()) return;
+        level.registryAccess().lookup(Registries.ENCHANTMENT).ifPresent(reg -> {
+            reg.get(key).ifPresent(holder -> stack.enchant((Holder<Enchantment>) holder, lvl));
+        });
+    }
+
+    private static void foviPlayVictorySound(MinecraftServer server) {
+        if (server == null) return;
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.level().playSound(null, sp.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.9f, 1.1f);
+        }
+    }
+
+    private static void foviTickQol(MinecraftServer server, ServerLevel overworld) {
+        FOVI_QOL_TICK++;
+
+        // TNT Tag: action bar, glowing y pling en cuenta regresiva
+        if (false) {
+            int sec = (tntRoundTicks + 19) / 20;
+            if (FOVI_QOL_TICK % 20 == 0 && sec >= 1 && sec <= 10) {
+                for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                    sp.level().playSound(null, sp.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.8f, 1.6f);
+                }
+            }
+            for (Map.Entry<UUID, Integer> entry : new ArrayList<>(tntCarrierTicks.entrySet())) {
+                ServerPlayer holder = server.getPlayerList().getPlayer(entry.getKey());
+                if (holder != null) {
+                    int remSec = Math.max(0, (entry.getValue() + 19) / 20);
+                    holder.addEffect(new MobEffectInstance(MobEffects.GLOWING, 30, 0, false, false, false));
+                    foviSendActionBar(holder, "§c§l¡TIENES LA TNT! §e" + remSec + "s §7— ¡Golpea a alguien!");
+                }
+            }
+        }
+
+        // Escondite: temporizador de 7 minutos y pulso de Glowing en los últimos 90s
+        if (!hiderDisguises.isEmpty()) {
+            FOVI_HIDE_TICKS++;
+            int remainingSec = Math.max(0, (7 * 60 * 20 - FOVI_HIDE_TICKS) / 20);
+            if (remainingSec <= 90 && FOVI_QOL_TICK % (45 * 20) == 0) {
+                for (UUID hiderId : new ArrayList<>(hiderDisguises.keySet())) {
+                    ServerPlayer sp = server.getPlayerList().getPlayer(hiderId);
+                    if (sp != null) {
+                        sp.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false, false));
+                    }
+                }
+                broadcast(server, "§e§l[Escondite] §f¡Pulso de radar! Los escondidos brillan 3s.");
+            }
+            if (remainingSec <= 0) {
+                List<String> winners = collectActiveWinnerNames(server, hiderDisguises.keySet());
+                for (UUID id : new ArrayList<>(disguiseDisplays.keySet())) {
+                    clearDisguise(overworld, id);
+                }
+                FOVI_HIDE_TICKS = 0;
+                restoreAllPlayersVisibility(server);
+                showScreenBanner(server, "§6§lESCONDITE TERMINADO", "§a§lTiempo agotado");
+                broadcastWinners(server, "ESCONDITE", winners);
+                foviPlayVictorySound(server);
+            }
+        } else {
+            FOVI_HIDE_TICKS = 0;
         }
     }
 
