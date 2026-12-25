@@ -1,4 +1,5 @@
 package com.fovistudios.minigames;
+import net.minecraft.commands.CommandSourceStack;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -458,4 +459,59 @@ public class FoviMinigamesMod implements ModInitializer {
             }
         }
     }
+
+    // === COMMAND BRIDGES FOR ModCommands.java ===
+    public static int stopMinigame(CommandSourceStack source, String gameName) {
+        tntActive = false;
+        tntRound = 0;
+        tntCarrierTicks.clear();
+        tntAlive.clear();
+        ServerLevel level = source.getLevel();
+        for (UUID id : new ArrayList<>(disguiseDisplays.keySet())) {
+            clearDisguise(level, id);
+        }
+        broadcast(source.getServer(), gameName + " detenido.");
+        return 1;
+    }
+
+    public static int startTntTag(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        startTntRound(level, new ArrayList<>(level.players()), 1);
+        return 1;
+    }
+
+    public static int startHideAndSeek(CommandSourceStack source) {
+        ServerPlayer p = source.getPlayer();
+        if (p != null) {
+            applyDisguise(p.level(), p, Blocks.OAK_LOG.defaultBlockState());
+            p.sendSystemMessage(Component.literal("§6[FoviStudios] §fEscondite iniciado (7m). Clic derecho en un bloque para cambiar disfraz."));
+        }
+        return 1;
+    }
+
+    public static int spawnSupplyDrop(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        BlockPos base = BlockPos.containing(source.getPosition());
+        BlockPos dropPos = base.above(8);
+        level.setBlockAndUpdate(dropPos, Blocks.CHEST.defaultBlockState());
+        fillChestAt(level, dropPos, true);
+        broadcast(source.getServer(), "Supply Drop lanzado en X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
+        return 1;
+    }
+
+    public static int giveHgChestItem(CommandSourceStack source) {
+        ServerPlayer p = source.getPlayer();
+        if (p != null) {
+            ItemStack chestItem = createChestItem(false);
+            p.getInventory().add(chestItem);
+            BlockPos targetPos = p.blockPosition().relative(p.getDirection());
+            if (p.level().getBlockState(targetPos).isAir()) {
+                p.level().setBlockAndUpdate(targetPos, Blocks.CHEST.defaultBlockState());
+                fillChestAt(p.level(), targetPos, false);
+            }
+            p.sendSystemMessage(Component.literal("§6[FoviStudios] §fCofre HG entregado con loot aleatorio de Hunger Games."));
+        }
+        return 1;
+    }
+
 }
