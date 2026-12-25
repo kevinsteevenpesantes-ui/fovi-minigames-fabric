@@ -1,4 +1,5 @@
 package com.fovistudios.minigames;
+import net.minecraft.util.Brightness;
 import com.fovistudios.minigames.pro.FoviStudioServices;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.Holder;
@@ -493,8 +494,10 @@ public class FoviMinigamesMod implements ModInitializer {
 
         Display.BlockDisplay display = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
         display.setBlockState(state);
+        foviMatchBlockVisual(level, display, player.blockPosition());
         BlockPos bp = player.blockPosition();
-        display.setPos(bp.getX(), bp.getY(), bp.getZ());
+        BlockPos _snap = player.blockPosition();
+        display.setPos(_snap.getX(), _snap.getY(), _snap.getZ());
         display.setYRot(0.0f);
         display.setXRot(0.0f);
         level.addFreshEntity(display);
@@ -725,6 +728,21 @@ public class FoviMinigamesMod implements ModInitializer {
             FOVI_HIDE_TICKS = 0;
             FoviStudioServices.updateHideBossBar(server, false, 0, 0, 7 * 60);
         }
+    }
+
+
+    private static void foviMatchBlockVisual(ServerLevel level, Display.BlockDisplay display, BlockPos pos) {
+        if (level == null || display == null || pos == null) return;
+        display.setPos(pos.getX(), pos.getY(), pos.getZ());
+        display.setYRot(0.0f);
+        display.setXRot(0.0f);
+        display.setYHeadRot(0.0f);
+        display.setYBodyRot(0.0f);
+        display.setInterpolationDuration(0);
+        display.setTeleportDuration(0);
+        int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
+        int skyLight = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos);
+        display.setBrightnessOverride(new Brightness(blockLight, skyLight));
     }
 
 }
