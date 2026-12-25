@@ -113,8 +113,10 @@ public class FoviMinigamesMod implements ModInitializer {
                     for (UUID id : new ArrayList<>(disguiseDisplays.keySet())) {
                         clearDisguise(level, id);
                     }
+                    List<String> _hWinners = collectActiveWinnerNames(ctx.getSource().getServer(), hiderDisguises.keySet());
                     restoreAllPlayersVisibility(ctx.getSource().getServer());
-                    showScreenBanner(ctx.getSource().getServer(), "§c§lESCONDITE", "§fHa terminado");
+                    showScreenBanner(ctx.getSource().getServer(), "§6§lESCONDITE TERMINADO", "§a§lGanadores anunciados");
+                    broadcastWinners(ctx.getSource().getServer(), "ESCONDITE", _hWinners);
                     broadcast(ctx.getSource().getServer(), "§c§lEscondite detenido. §r§aSkins restauradas.");
                     return 1;
                 }))
@@ -553,15 +555,48 @@ public class FoviMinigamesMod implements ModInitializer {
 
     private static void broadcastWinners(MinecraftServer server, String gameName, Collection<String> winners) {
         if (server == null) return;
-        String joined = (winners == null || winners.isEmpty())
-            ? "§7Nadie"
-            : String.join("§f, §a§l", winners);
-        Component msg = Component.literal(
-            "§6§l★ §e§l" + gameName + " §6§l★ §r§fGanador(es): §a§l" + joined + " §6§l★"
-        );
-        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
-            sp.sendSystemMessage(msg);
+        List<String> clean = new ArrayList<>();
+        if (winners != null) {
+            for (String w : winners) {
+                if (w != null && !w.isBlank()) clean.add(w);
+            }
         }
+        String joined = clean.isEmpty()
+            ? "§7§oSin ganadores"
+            : "§a§l✦ " + String.join(" §e§l• §a§l✦ ", clean);
+
+        Component border = Component.literal("§6§m========================================");
+        Component header = Component.literal("§6§l🏆 §e§lFIN DE " + gameName.toUpperCase() + " §6§l🏆");
+        Component body = Component.literal("§fGanador(es): " + joined);
+        Component footer = Component.literal("§6§m========================================");
+
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            sp.sendSystemMessage(border);
+            sp.sendSystemMessage(header);
+            sp.sendSystemMessage(body);
+            sp.sendSystemMessage(footer);
+        }
+    }
+
+    private static List<String> collectActiveWinnerNames(MinecraftServer server, Set<UUID> preferredIds) {
+        List<String> names = new ArrayList<>();
+        if (server == null) return names;
+        if (preferredIds != null && !preferredIds.isEmpty()) {
+            for (UUID id : preferredIds) {
+                ServerPlayer sp = server.getPlayerList().getPlayer(id);
+                if (sp != null && sp.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {
+                    names.add(sp.getName().getString());
+                }
+            }
+        }
+        if (names.isEmpty()) {
+            for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                if (sp.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {
+                    names.add(sp.getName().getString());
+                }
+            }
+        }
+        return names;
     }
 
     private static void restoreAllPlayersVisibility(MinecraftServer server) {
