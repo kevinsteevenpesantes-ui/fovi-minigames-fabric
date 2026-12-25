@@ -106,6 +106,8 @@ public class FoviMinigamesMod implements ModInitializer {
         registerCommands();
         registerHooks();
         registerDisconnectCleanup();
+    }
+
         registerRankHooks();
     }
 
