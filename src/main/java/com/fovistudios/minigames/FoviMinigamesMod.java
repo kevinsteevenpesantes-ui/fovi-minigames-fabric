@@ -102,7 +102,6 @@ public class FoviMinigamesMod implements ModInitializer {
         FoviModerationService.load();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             FoviStudioServices.clearAllBossBarsAndEffects(server);
-        });
         registerCommands();
         registerHooks();
         registerDisconnectCleanup();
@@ -120,7 +119,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         p.sendSystemMessage(Component.literal("§6[FoviStudios] §fComandos: /tnttag comenzar|detener, /escondite comenzar|detener, /hg cofre, /drop lanzar"));
                     }
                     return 1;
-                }))
             );
 
             
@@ -130,7 +128,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     "§6§lRangos FoviStudios: §b§lOWNER §8| §c§lADMIN §8| §2§lMOD §8| §6§lHELPER §8| §5§lROLEPLAYER §8| §a§lJUGADOR"
                 ), false);
                 return 1;
-            }))
             .then(Commands.literal("info")
                 .then(Commands.argument("jugador", EntityArgument.player()).executes(ctx -> {
                     ServerPlayer target = EntityArgument.getPlayer(ctx, "jugador");
@@ -139,7 +136,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         "§eRango de §f" + target.getScoreboardName() + "§e: " + r.prefix() + r.displayName
                     ), false);
                     return 1;
-                })))
             .then(Commands.literal("set")
                 .requires(source -> {
                     ServerPlayer sp = source.getPlayer();
@@ -171,7 +167,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         ), true);
                         target.sendSystemMessage(Component.literal("§aTu nuevo rango es: " + r.prefix() + r.displayName));
                         return 1;
-                    }))))
         );
 
         
@@ -188,7 +183,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     target.connection.disconnect(Component.literal("§cHas sido expulsado por el staff de FoviStudios."));
                     ctx.getSource().sendSuccess(() -> Component.literal("§eJugador expulsado: §f" + target.getScoreboardName()), true);
                     return 1;
-                })));
 
         dispatcher.register(Commands.literal("ban")
             .requires(source -> {
@@ -206,7 +200,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     target.connection.disconnect(Component.literal("§cHas sido baneado del servidor."));
                     ctx.getSource().sendSuccess(() -> Component.literal("§cJugador baneado: §f" + target.getScoreboardName()), true);
                     return 1;
-                })));
 
         dispatcher.register(Commands.literal("ban-ip")
             .requires(source -> {
@@ -230,7 +223,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     target.connection.disconnect(Component.literal("§cTu IP ha sido baneada del servidor."));
                     ctx.getSource().sendSuccess(() -> Component.literal("§cIP baneada para §f" + target.getScoreboardName() + " §c(" + ip + ")"), true);
                     return 1;
-                })));
 
         dispatcher.register(Commands.literal("mute")
             .requires(source -> {
@@ -263,7 +255,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     ctx.getSource().sendSuccess(() -> Component.literal("§eJugador muteado: §f" + target.getScoreboardName() + " §epor §f" + label), true);
                     target.sendSystemMessage(Component.literal("§cHas sido muteado por §f" + label + "§c."));
                     return 1;
-                }))));
 
         dispatcher.register(Commands.literal("unmute")
             .requires(source -> {
@@ -301,7 +292,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     FoviStudioServices.updateTntBossBar(level.getServer(), tntActive, tntRound, tntAlive.size(), (tntRoundTicks + 19) / 20, FOVI_TNT_ROUND_MAX_SEC);
         if (tntActive) { broadcast(level.getServer(), "§eYa hay una partida de TNT Tag en curso."); } else { startTntRound(level, players, 1); }
                     return 1;
-                })))
                 .then(Commands.literal("detener").executes(ctx -> {
                     tntActive = false;
                     tntRound = 0;
@@ -310,7 +300,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     showScreenBanner(ctx.getSource().getServer(), "§c§lTNT TAG", "§fHa terminado");
                     broadcast(ctx.getSource().getServer(), "§c§lTNT Tag detenido.");
                     return 1;
-                }))
             );
 
             dispatcher.register(Commands.literal("escondite")
@@ -338,7 +327,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         p.sendSystemMessage(Component.literal("§6[FoviStudios] §a§lEscondite ha comenzado §r§f(" + foviFormatDuration(FOVI_HIDE_MAX_TICKS / 20) + "). Clic derecho en un bloque para cambiar disfraz."));
                     }
                     return 1;
-                })))
                 .then(Commands.literal("detener").executes(ctx -> {
                     ServerLevel level = ctx.getSource().getLevel();
                     for (UUID id : new ArrayList<>(disguiseDisplays.keySet())) {
@@ -350,7 +338,6 @@ public class FoviMinigamesMod implements ModInitializer {
                     broadcastWinners(ctx.getSource().getServer(), "ESCONDITE", _hWinners);
                     broadcast(ctx.getSource().getServer(), "§c§lEscondite detenido. §r§aSkins restauradas.");
                     return 1;
-                }))
             );
 
             dispatcher.register(Commands.literal("hg")
@@ -367,7 +354,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         p.sendSystemMessage(Component.literal("§6[FoviStudios] §fCofre HG entregado con loot aleatorio de Hunger Games."));
                     }
                     return 1;
-                }))
             );
 
             dispatcher.register(Commands.literal("drop")
@@ -385,16 +371,14 @@ public class FoviMinigamesMod implements ModInitializer {
                         broadcast(ctx.getSource().getServer(), "§b§lSupply Drop lanzado §r§fen X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
                     }
                     return 1;
-        )))))));
     }
     }
     }
     }
 
-        private void registerRankHooks() {
+    private void registerRankHooks() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             FoviRankService.ensureDefaultRank(server, handler.player);
-        });
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
             if (sender != null && sender.level() != null && sender.level().getServer() != null) {
                 long muteRem = FoviModerationService.getRemainingSeconds(sender.getUUID());
@@ -409,7 +393,6 @@ public class FoviMinigamesMod implements ModInitializer {
                 return false;
             }
             return true;
-        });
     }
 
     private void registerDisconnectCleanup() {
@@ -422,7 +405,6 @@ public class FoviMinigamesMod implements ModInitializer {
             FOVI_TNT_PASS_COOLDOWN_MS.remove(id);
             clearDisguise(player.level(), id);
             player.setInvisible(false);
-        });
     }
 
     private void registerHooks() {
@@ -467,7 +449,6 @@ public class FoviMinigamesMod implements ModInitializer {
                 }
             }
             return InteractionResult.PASS;
-        });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (!world.isClientSide() && world instanceof ServerLevel serverLevel && tntActive) {
@@ -476,7 +457,6 @@ public class FoviMinigamesMod implements ModInitializer {
                 }
             }
             return InteractionResult.PASS;
-        });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             ServerLevel overworld = server.overworld();
@@ -485,7 +465,6 @@ public class FoviMinigamesMod implements ModInitializer {
                 syncDisguises(server);
                 foviTickQol(server, overworld);
             }
-        });
     }
 
     private static void broadcast(MinecraftServer server, String msg) {
@@ -898,7 +877,6 @@ public class FoviMinigamesMod implements ModInitializer {
         if (level == null || stack == null || stack.isEmpty()) return;
         level.registryAccess().lookup(Registries.ENCHANTMENT).ifPresent(reg -> {
             reg.get(key).ifPresent(holder -> stack.enchant((Holder<Enchantment>) holder, lvl));
-        });
     }
 
     private static void foviPlayVictorySound(MinecraftServer server) {
@@ -1040,4 +1018,25 @@ int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,
         }
     }
 
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
 }
