@@ -738,9 +738,7 @@ public class FoviMinigamesMod implements ModInitializer {
         display.setXRot(0.0f);
         display.setYHeadRot(0.0f);
         display.setYBodyRot(0.0f);
-        display.setInterpolationDuration(0);
-        display.setTeleportDuration(0);
-        int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
+int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
         int skyLight = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos);
         display.setBrightnessOverride(new Brightness(blockLight, skyLight));
     }
