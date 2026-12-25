@@ -167,7 +167,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         ), true);
                         target.sendSystemMessage(Component.literal("§aTu nuevo rango es: " + r.prefix() + r.displayName));
                         return 1;
-        );
 
         
         dispatcher.register(Commands.literal("kick")
