@@ -779,7 +779,7 @@ int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,
     private static int foviParseDurationSeconds(String raw, int defaultSeconds) {
         if (raw == null || raw.isBlank()) return defaultSeconds;
         String clean = raw.trim().toLowerCase();
-        if (clean.matches("^\d+$")) {
+        if (clean.matches("^\\d+$")) {
             int val = Integer.parseInt(clean);
             return Math.max(5, Math.min(3600, val));
         }
