@@ -105,7 +105,7 @@ public class FoviMinigamesMod implements ModInitializer {
                 .then(Commands.literal("comenzar").executes(ctx -> {
                     ServerLevel level = ctx.getSource().getLevel();
                     List<ServerPlayer> players = new ArrayList<>(level.players());
-                    FoviStudioServices.updateTntBossBar(server, tntActive, tntRound, tntAlive.size(), (tntRoundTicks + 19) / 20, 30);
+                    FoviStudioServices.updateTntBossBar(level.getServer(), tntActive, tntRound, tntAlive.size(), (tntRoundTicks + 19) / 20, 30);
         if (tntActive) { broadcast(level.getServer(), "§eYa hay una partida de TNT Tag en curso."); } else { startTntRound(level, players, 1); }
                     return 1;
                 }))
