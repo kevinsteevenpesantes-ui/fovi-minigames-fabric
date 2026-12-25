@@ -1,4 +1,6 @@
 package com.fovistudios.minigames;
+import com.fovistudios.minigames.pro.FoviStudioServices;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -78,6 +80,10 @@ public class FoviMinigamesMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        FoviStudioServices.ensureDefaultConfig();
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            FoviStudioServices.clearAllBossBarsAndEffects(server);
+        });
         registerCommands();
         registerHooks();
         registerDisconnectCleanup();
@@ -99,7 +105,8 @@ public class FoviMinigamesMod implements ModInitializer {
                 .then(Commands.literal("comenzar").executes(ctx -> {
                     ServerLevel level = ctx.getSource().getLevel();
                     List<ServerPlayer> players = new ArrayList<>(level.players());
-                    if (tntActive) { broadcast(level.getServer(), "§eYa hay una partida de TNT Tag en curso."); } else { startTntRound(level, players, 1); }
+                    FoviStudioServices.updateTntBossBar(server, tntActive, tntRound, tntAlive.size(), (tntRoundTicks + 19) / 20, 30);
+        if (tntActive) { broadcast(level.getServer(), "§eYa hay una partida de TNT Tag en curso."); } else { startTntRound(level, players, 1); }
                     return 1;
                 }))
                 .then(Commands.literal("detener").executes(ctx -> {
@@ -611,6 +618,7 @@ public class FoviMinigamesMod implements ModInitializer {
         Component body = Component.literal("§fGanador(es): " + joined);
         Component footer = Component.literal("§6§m========================================");
 
+        FoviStudioServices.recordMatchResult(gameName, clean);
         for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
             sp.sendSystemMessage(border);
             sp.sendSystemMessage(header);
@@ -692,6 +700,7 @@ public class FoviMinigamesMod implements ModInitializer {
         if (!hiderDisguises.isEmpty()) {
             FOVI_HIDE_TICKS++;
             int remainingSec = Math.max(0, (7 * 60 * 20 - FOVI_HIDE_TICKS) / 20);
+            FoviStudioServices.updateHideBossBar(server, true, hiderDisguises.size(), remainingSec, 7 * 60);
             if (remainingSec <= 90 && FOVI_QOL_TICK % (45 * 20) == 0) {
                 for (UUID hiderId : new ArrayList<>(hiderDisguises.keySet())) {
                     ServerPlayer sp = server.getPlayerList().getPlayer(hiderId);
@@ -714,6 +723,7 @@ public class FoviMinigamesMod implements ModInitializer {
             }
         } else {
             FOVI_HIDE_TICKS = 0;
+            FoviStudioServices.updateHideBossBar(server, false, 0, 0, 7 * 60);
         }
     }
 
