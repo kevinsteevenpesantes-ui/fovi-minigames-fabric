@@ -159,7 +159,7 @@ public class FoviMinigamesMod implements ModInitializer {
     }
     }
 
-    private void registerRankHooks() {
+        private void registerRankHooks() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             FoviRankService.ensureDefaultRank(server, handler.player);
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
