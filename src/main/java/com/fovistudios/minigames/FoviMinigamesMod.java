@@ -140,11 +140,12 @@ public class FoviMinigamesMod implements ModInitializer {
                         String rolRaw = StringArgumentType.getString(ctx, "rol");
                         FoviRankService.Rank r = FoviRankService.Rank.fromString(rolRaw);
                         if (r == null) {
-                            ctx.getSource().sendFailure(Component.literal("§cRango inválido. Usa: owner, admin, mod, helper, roleplayer, jugador"));
+                            ctx.getSource().sendFailure(Component.literal("§cRango invalido. Usa: owner, admin, mod, helper, roleplayer, jugador"));
                             return 0;
                         }
                         ServerPlayer actor = ctx.getSource().getPlayer();
-                        if (actor != null && r == FoviRankService.Rank.OWNER && !FoviRankService.hasPermission(actor, FoviRankService.Rank.OWNER)) {
+                        if (actor != null && r == FoviRankService.Rank.OWNER
+                            && !FoviRankService.hasPermission(actor, FoviRankService.Rank.OWNER)) {
                             ctx.getSource().sendFailure(Component.literal("§cSolo un §b§lOWNER §cpuede asignar el rango Owner."));
                             return 0;
                         }
