@@ -153,6 +153,18 @@ public class FoviMinigamesMod implements ModInitializer {
                     }
                     return 1;
 
+        });
+        });
+        });
+        });
+        });
+        );
+        );
+        );
+        );
+        );
+    }
+
         private void registerRankHooks() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             FoviRankService.ensureDefaultRank(server, handler.player);
