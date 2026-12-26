@@ -178,7 +178,8 @@ public class FoviMinigamesMod implements ModInitializer {
                 return false;
             }
             return true;
-    });
+        });
+    }
 
     private void registerDisconnectCleanup() {
 
