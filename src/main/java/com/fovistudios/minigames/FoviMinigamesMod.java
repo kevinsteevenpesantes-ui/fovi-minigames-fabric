@@ -152,8 +152,7 @@ public class FoviMinigamesMod implements ModInitializer {
                         broadcast(ctx.getSource().getServer(), "§b§lSupply Drop lanzado §r§fen X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
                     }
                     return 1;
-                });
-            });
+        });
     }
 
     private void registerDisconnectCleanup() {
