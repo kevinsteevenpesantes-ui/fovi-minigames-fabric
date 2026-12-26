@@ -105,7 +105,7 @@ public class FoviMinigamesMod implements ModInitializer {
         registerCommands();
         registerHooks();
         registerDisconnectCleanup();
-    }
+    });
 
         registerRankHooks();
     }
@@ -157,7 +157,7 @@ public class FoviMinigamesMod implements ModInitializer {
                 });
             });
         });
-    }
+    });
 
         private void registerRankHooks() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -176,7 +176,7 @@ public class FoviMinigamesMod implements ModInitializer {
                 return false;
             }
             return true;
-    }
+    });
 
     private void registerDisconnectCleanup() {
 
@@ -188,7 +188,7 @@ public class FoviMinigamesMod implements ModInitializer {
             FOVI_TNT_PASS_COOLDOWN_MS.remove(id);
             clearDisguise(player.level(), id);
             player.setInvisible(false);
-    }
+    });
 
     private void registerHooks() {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
@@ -248,7 +248,7 @@ public class FoviMinigamesMod implements ModInitializer {
                 syncDisguises(server);
                 foviTickQol(server, overworld);
             }
-    }
+    });
 
     private static void broadcast(MinecraftServer server, String msg) {
         if (server == null) return;
@@ -660,7 +660,7 @@ public class FoviMinigamesMod implements ModInitializer {
         if (level == null || stack == null || stack.isEmpty()) return;
         level.registryAccess().lookup(Registries.ENCHANTMENT).ifPresent(reg -> {
             reg.get(key).ifPresent(holder -> stack.enchant((Holder<Enchantment>) holder, lvl));
-    }
+    });
 
     private static void foviPlayVictorySound(MinecraftServer server) {
         if (server == null) return;
@@ -810,6 +810,13 @@ int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,
 }
 }
 }
+        });
+        });
+        });
+        });
+        });
+        });
+        });
 }
 
 
