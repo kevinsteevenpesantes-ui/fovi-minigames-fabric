@@ -157,7 +157,6 @@ public class FoviMinigamesMod implements ModInitializer {
         });
     }
 
-        });
     private void registerDisconnectCleanup() {
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
