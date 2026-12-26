@@ -119,7 +119,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         p.sendSystemMessage(Component.literal("§6[FoviStudios] §fComandos: /tnttag comenzar|detener, /escondite comenzar|detener, /hg cofre, /drop lanzar"));
                     }
                     return 1;
-            );
 
             
         com.fovistudios.minigames.pro.FoviModerationCommands.register(dispatcher);
@@ -137,7 +136,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         p.sendSystemMessage(Component.literal("§6[FoviStudios] §fCofre HG entregado con loot aleatorio de Hunger Games."));
                     }
                     return 1;
-            );
 
             dispatcher.register(Commands.literal("drop")
                 .then(Commands.literal("lanzar").executes(ctx -> {
@@ -154,9 +152,6 @@ public class FoviMinigamesMod implements ModInitializer {
                         broadcast(ctx.getSource().getServer(), "§b§lSupply Drop lanzado §r§fen X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
                     }
                     return 1;
-                });
-            });
-        });
     });
 
         private void registerRankHooks() {
@@ -263,7 +258,6 @@ public class FoviMinigamesMod implements ModInitializer {
         stack.set(
             DataComponents.CUSTOM_NAME,
             Component.literal(upgradedDrop ? "§bSupply Drop FoviStudios" : "§cCofre HG FoviStudios")
-        );
         CompoundTag tag = new CompoundTag();
         tag.putBoolean(upgradedDrop ? "FoviDropChest" : "FoviHgChest", true);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
@@ -810,23 +804,4 @@ int blockLight = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,
 }
 }
 }
-        });
-        });
-        });
-        });
-        });
-        });
-        });
 }
-
-
-
-
-
-
-
-
-
-
-
-
