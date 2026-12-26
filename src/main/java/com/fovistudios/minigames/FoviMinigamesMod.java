@@ -195,6 +195,7 @@ public class FoviMinigamesMod implements ModInitializer {
             clearDisguise(player.level(), id);
             player.setInvisible(false);
     });
+    }
 
     private void registerHooks() {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
