@@ -256,7 +256,7 @@ public class FoviMinigamesMod implements ModInitializer {
         ItemStack stack = new ItemStack(Items.CHEST, 1);
         stack.set(
             DataComponents.CUSTOM_NAME,
-            Component.literal(upgradedDrop ? "§bSupply Drop FoviStudios" : "§cCofre HG FoviStudios")
+            Component.literal(upgradedDrop ? "§bSupply Drop FoviStudios" : "§cCofre HG FoviStudios"));
         CompoundTag tag = new CompoundTag();
         tag.putBoolean(upgradedDrop ? "FoviDropChest" : "FoviHgChest", true);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
