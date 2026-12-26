@@ -152,32 +152,8 @@ public class FoviMinigamesMod implements ModInitializer {
                         broadcast(ctx.getSource().getServer(), "§b§lSupply Drop lanzado §r§fen X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
                     }
                     return 1;
-
-        });
-        });
-        });
-        });
-        });
-        );
-    }
-
-        private void registerRankHooks() {
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            FoviRankService.ensureDefaultRank(server, handler.player);
-        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
-            if (sender != null && sender.level() != null && sender.level().getServer() != null) {
-                long muteRem = FoviModerationService.getRemainingSeconds(sender.getUUID());
-                if (muteRem > 0) {
-                    sender.sendSystemMessage(Component.literal("§cEstas muteado. Tiempo restante: §f" + foviFormatDuration((int) Math.min(Integer.MAX_VALUE, muteRem))));
-                    return false;
-                }
-                Component formatted = FoviRankService.formatChatMessage(sender, message.signedContent());
-                for (ServerPlayer sp : sender.level().getServer().getPlayerList().getPlayers()) {
-                    sp.sendSystemMessage(formatted);
-                }
-                return false;
-            }
-            return true;
+                });
+            });
         });
     }
 
