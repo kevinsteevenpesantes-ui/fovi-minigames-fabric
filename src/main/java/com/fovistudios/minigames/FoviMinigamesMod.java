@@ -154,9 +154,10 @@ public class FoviMinigamesMod implements ModInitializer {
                     return 1;
                     }
                     return 1;
-        });
-    }
-    }
+                                    }
+                                    return 1;
+                                })))
+        );
     }
 
     private void registerDisconnectCleanup() {
