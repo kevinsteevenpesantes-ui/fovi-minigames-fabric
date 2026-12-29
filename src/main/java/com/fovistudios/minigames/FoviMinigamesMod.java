@@ -186,6 +186,7 @@ public class FoviMinigamesMod implements ModInitializer {
                 }
             }
             return InteractionResult.PASS;
+        });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             ServerLevel overworld = server.overworld();
