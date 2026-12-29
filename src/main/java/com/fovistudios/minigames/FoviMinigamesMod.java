@@ -117,46 +117,12 @@ public class FoviMinigamesMod implements ModInitializer {
                     ServerPlayer p = ctx.getSource().getPlayer();
                     if (p != null) {
                         p.sendSystemMessage(Component.literal("§6[FoviStudios] §fComandos: /tnttag comenzar|detener, /escondite comenzar|detener, /hg cofre, /drop lanzar"));
-                    }
-                    return 1;
-
-            
-        com.fovistudios.minigames.pro.FoviModerationCommands.register(dispatcher);
-            dispatcher.register(Commands.literal("hg")
-                .then(Commands.literal("cofre").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayer();
-                    if (p != null) {
-                        ItemStack chestItem = createChestItem(false);
-                        p.getInventory().add(chestItem);
-                        BlockPos targetPos = p.blockPosition().relative(p.getDirection());
-                        if (p.level().getBlockState(targetPos).isAir()) {
-                            p.level().setBlockAndUpdate(targetPos, Blocks.CHEST.defaultBlockState());
-                            fillChestAt(p.level(), targetPos, false);
-                        }
-                        p.sendSystemMessage(Component.literal("§6[FoviStudios] §fCofre HG entregado con loot aleatorio de Hunger Games."));
-                    }
-                    return 1;
-
-            dispatcher.register(Commands.literal("drop")
-                .then(Commands.literal("lanzar").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayer();
-                    if (p != null) {
-                        ServerLevel level = p.level();
-                        BlockPos base = p.blockPosition().relative(p.getDirection(), 3);
-                        BlockPos dropPos = base;
-                        level.setBlockAndUpdate(dropPos, Blocks.CHEST.defaultBlockState());
-                        fillChestAt(level, dropPos, true);
-                        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, dropPos.getX() + 0.5, dropPos.getY() + 1.0, dropPos.getZ() + 0.5, 25, 0.4, 0.8, 0.4, 0.02);
-                        level.playSound(null, dropPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2f, 1.2f);
-                        showScreenBanner(ctx.getSource().getServer(), "§b§lSUPPLY DROP", "§fEn X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
-                        broadcast(ctx.getSource().getServer(), "§b§lSupply Drop lanzado §r§fen X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
-                            return 1;
+                    }                            return 1;
                         })
                     )
                 );
         });
     }
-
     private void registerDisconnectCleanup() {
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
