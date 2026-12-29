@@ -197,6 +197,9 @@ public class FoviMinigamesMod implements ModInitializer {
             }
     });
 
+    }
+    }
+
     private static void broadcast(MinecraftServer server, String msg) {
         if (server == null) return;
         Component text = Component.literal("§6[FoviStudios] §f" + msg);
