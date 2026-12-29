@@ -196,8 +196,6 @@ public class FoviMinigamesMod implements ModInitializer {
                 foviTickQol(server, overworld);
             }
     });
-
-
     }
 
     private static void broadcast(MinecraftServer server, String msg) {
