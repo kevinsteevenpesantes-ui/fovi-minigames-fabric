@@ -150,9 +150,11 @@ public class FoviMinigamesMod implements ModInitializer {
                         level.playSound(null, dropPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2f, 1.2f);
                         showScreenBanner(ctx.getSource().getServer(), "§b§lSUPPLY DROP", "§fEn X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
                         broadcast(ctx.getSource().getServer(), "§b§lSupply Drop lanzado §r§fen X=" + dropPos.getX() + " Y=" + dropPos.getY() + " Z=" + dropPos.getZ());
-                                return 1;
-                            }
                             return 1;
+                        })
+                    )
+                )
+            );
         });
     }
 
